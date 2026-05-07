@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BFS Content Generator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #020617; color: #ffffff; min-height: 100vh; }
+    .app-shell { display: flex; min-height: 100vh; }
+
+    .sidebar { width: 300px; background: #0b1220; border-right: 1px solid #1e293b; display: flex; flex-direction: column; flex-shrink: 0; transition: margin-left 0.25s ease; }
+    .sidebar.collapsed { margin-left: -300px; }
+    .sidebar-header { padding: 18px; border-bottom: 1px solid #1e293b; }
+    .brand { color: #7dd3fc; font-weight: 700; font-size: 13px; margin-bottom: 12px; }
+    .new-draft-btn { width: 100%; background: #0ea5e9; color: white; border: 0; padding: 11px; border-radius: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .new-draft-btn:hover { background: #0284c7; }
+    .sidebar-search { padding: 14px 18px 8px; }
+    .sidebar-search input { width: 100%; background: #020617; border: 1px solid #334155; color: white; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-family: inherit; outline: none; }
+    .sidebar-search input:focus { border-color: #0ea5e9; }
+    .drafts-list { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
+    .draft-item { background: #0f172a; border: 1px solid #1e293b; padding: 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: background 0.15s; }
+    .draft-item:hover { background: #162033; }
+    .draft-item.active { border-color: #0ea5e9; background: #112538; }
+    .draft-item-title { font-size: 14px; font-weight: 700; color: #e2e8f0; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .draft-item-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #64748b; }
+    .draft-item-status { color: #7dd3fc; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+    .draft-item.empty { text-align: center; color: #64748b; padding: 30px 12px; cursor: default; background: transparent; border: 1px dashed #1e293b; }
+    .draft-item.empty:hover { background: transparent; }
+    .draft-image-pin { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: #94a3b8; margin-left: 4px; }
+    .sidebar-footer { padding: 14px 18px; border-top: 1px solid #1e293b; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sidebar-footer button { background: transparent; border: 1px solid #334155; color: #cbd5e1; padding: 9px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .sidebar-footer button:hover { background: #1e293b; color: white; }
+    .sidebar-footer button.full-width { grid-column: 1 / -1; }
+
+    .main { flex: 1; padding: 24px; overflow-x: auto; min-width: 0; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+    .header-left { display: flex; gap: 14px; align-items: flex-start; }
+    .menu-toggle { background: #0f172a; border: 1px solid #1e293b; color: white; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; font-size: 18px; flex-shrink: 0; font-family: inherit; }
+    .menu-toggle:hover { background: #1e293b; }
+    .eyebrow { color: #7dd3fc; font-size: 13px; font-weight: 700; margin: 0 0 6px; }
+    h1 { font-size: 38px; line-height: 1; margin: 0; letter-spacing: -1px; }
+    h2 { margin: 0 0 12px; font-size: 24px; }
+    .subtitle { color: #cbd5e1; max-width: 680px; line-height: 1.6; margin-top: 10px; font-size: 14px; }
+    .status-badge { background: #0ea5e9; padding: 9px 14px; border-radius: 999px; font-weight: 700; white-space: nowrap; font-size: 13px; }
+    .grid-top { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; margin-bottom: 18px; }
+    .grid-bottom { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; }
+    .grid-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 18px; padding: 20px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25); }
+    .card-title { color: #7dd3fc; font-weight: 700; margin-bottom: 14px; font-size: 15px; }
+    label { color: #cbd5e1; font-size: 13px; display: block; margin-bottom: 6px; }
+    textarea, input[type="text"], input[type="search"], input[type="url"], input[type="datetime-local"], select { width: 100%; background: #020617; border: 1px solid #334155; color: #ffffff; border-radius: 12px; padding: 10px 12px; outline: none; font-size: 14px; font-family: inherit; }
+    textarea { min-height: 110px; resize: vertical; }
+    textarea:focus, input:focus, select:focus { border-color: #0ea5e9; }
+    .field { margin-bottom: 14px; }
+    button { cursor: pointer; font-weight: 700; border-radius: 12px; transition: 0.2s ease; font-family: inherit; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary-btn { width: 100%; background: #0ea5e9; color: white; padding: 12px 16px; border: 0; }
+    .primary-btn:hover:not(:disabled) { background: #0284c7; }
+    .secondary-btn { background: transparent; border: 1px solid #334155; color: white; padding: 10px 14px; font-size: 13px; }
+    .secondary-btn:hover:not(:disabled) { background: #1e293b; }
+    .danger-btn { background: transparent; border: 1px solid #7f1d1d; color: #fca5a5; padding: 10px 14px; font-size: 13px; }
+    .danger-btn:hover:not(:disabled) { background: #7f1d1d; color: white; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab { border: 0; background: #020617; color: #cbd5e1; padding: 9px 13px; font-size: 13px; position: relative; }
+    .tab:hover { background: #1e293b; }
+    .tab.active { background: #0ea5e9; color: #ffffff; }
+    .tab-pin { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; background: #22c55e; border-radius: 50%; }
+    .content-text { color: #cbd5e1; line-height: 1.75; white-space: pre-line; font-size: 14px; }
+    .check-item { display: flex; gap: 8px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; font-size: 13px; }
+    .check-mark { color: #22c55e; font-weight: 900; }
+    .check-mark.fail { color: #ef4444; }
+    .button-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .status-list { display: grid; gap: 6px; }
+    .status-btn { text-align: left; padding: 9px 12px; background: #020617; color: #cbd5e1; border: 1px solid #1e293b; font-size: 13px; }
+    .status-btn:hover { background: #1e293b; }
+    .status-btn.selected { background: #0ea5e9; border-color: #0ea5e9; color: white; }
+    .small-text { color: #64748b; font-size: 12px; margin-top: 6px; }
+    .small-text.warn { color: #f59e0b; }
+    .small-text.over { color: #ef4444; font-weight: 700; }
+    .copy-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .copy-btn { width: auto; padding: 10px 14px; font-size: 13px; }
+    .approval-box { background: #020617; border: 1px solid #334155; border-radius: 12px; padding: 14px; color: #cbd5e1; line-height: 1.7; white-space: pre-line; margin-top: 14px; font-size: 14px; }
+    .publish-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid #1e293b; }
+    .publish-section-title { color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .publish-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .publish-btn { background: transparent; border: 1px solid #334155; color: #cbd5e1; padding: 9px 14px; font-size: 13px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; }
+    .publish-btn:hover:not(:disabled) { background: #1e293b; }
+    .publish-btn.primary { background: #0ea5e9; color: white; border-color: #0ea5e9; }
+    .publish-btn.primary:hover:not(:disabled) { background: #0284c7; }
+    .platform-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .platform-btn { background: transparent; border: 1px solid #334155; color: #cbd5e1; padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+    .platform-btn:hover:not(:disabled) { background: #1e293b; }
+
+    .image-section { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #1e293b; }
+    .image-section-title { color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+    .dropzone { border: 2px dashed #334155; border-radius: 14px; padding: 24px; text-align: center; color: #64748b; cursor: pointer; transition: 0.2s ease; background: rgba(2, 6, 23, 0.5); }
+    .dropzone:hover, .dropzone.drag-active { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.05); color: #cbd5e1; }
+    .dropzone-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.7; }
+    .dropzone-text { font-size: 14px; line-height: 1.5; }
+    .dropzone-hint { font-size: 11px; color: #475569; margin-top: 4px; }
+    .image-preview-wrap { background: #020617; border: 1px solid #1e293b; border-radius: 14px; overflow: hidden; }
+    .image-preview { width: 100%; max-height: 320px; object-fit: contain; background: #000; display: block; }
+    .image-meta { padding: 10px 14px; font-size: 12px; color: #94a3b8; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid #1e293b; }
+    .image-meta-name { color: #e2e8f0; font-weight: 700; }
+    .image-controls { display: flex; gap: 8px; padding: 0 14px 14px; flex-wrap: wrap; }
+    .image-controls button { background: transparent; border: 1px solid #334155; color: #cbd5e1; padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+    .image-controls button:hover:not(:disabled) { background: #1e293b; }
+    .image-controls button.danger { color: #fca5a5; border-color: #7f1d1d; }
+    .image-controls button.danger:hover { background: #7f1d1d; color: white; }
+    .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 7px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+    .toast { background: #0f172a; border: 1px solid #1e293b; padding: 12px 16px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4); animation: slideIn 0.2s ease; color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+    .toast.success { border-color: #22c55e; }
+    .toast.error { border-color: #ef4444; }
+    .toast.info { border-color: #0ea5e9; }
+    @keyframes slideIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .empty-state { color: #64748b; padding: 36px 20px; text-align: center; line-height: 1.6; font-size: 14px; }
+    .log-list { display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; }
+    .log-entry { background: #020617; border: 1px solid #1e293b; border-left: 3px solid #0ea5e9; padding: 10px 12px; border-radius: 10px; }
+    .log-entry-header { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 4px; }
+    .log-entry-action { color: #e2e8f0; font-weight: 700; }
+    .log-entry-time { color: #64748b; font-size: 11px; white-space: nowrap; }
+    .log-entry-note { color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+    .schedule-row { display: grid; grid-template-columns: 110px 1fr auto auto; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #1e293b; }
+    .schedule-row:last-child { border-bottom: 0; }
+    .schedule-platform { font-weight: 700; color: #e2e8f0; font-size: 13px; }
+    .schedule-row input[type="datetime-local"] { padding: 7px 10px; font-size: 12px; color-scheme: dark; }
+    .schedule-mark { background: transparent; border: 1px solid #334155; color: #cbd5e1; padding: 7px 10px; font-size: 12px; border-radius: 9px; white-space: nowrap; }
+    .schedule-mark.posted { background: #14532d; border-color: #22c55e; color: #86efac; }
+    .schedule-mark:hover { background: #1e293b; }
+    .schedule-mark.posted:hover { background: #166534; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.hidden { display: none; }
+
+    /* ==================== VERSION SYSTEM ==================== */
+    .version-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; margin-bottom: 14px;
+      background: #020617; border: 1px solid #1e293b; border-radius: 12px;
+      font-size: 12px;
+    }
+    .version-bar.empty { display: none; }
+    .version-bar-label { color: #94a3b8; }
+    .version-bar-current { color: #e2e8f0; font-weight: 700; }
+    .version-bar-spacer { flex: 1; }
+    .version-btn {
+      background: transparent; border: 1px solid #334155; color: #cbd5e1;
+      padding: 6px 11px; font-size: 12px; border-radius: 8px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .version-btn:hover:not(:disabled) { background: #1e293b; }
+    .version-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .compare-panel {
+      background: #0f172a; border: 1px solid #0ea5e9;
+      border-radius: 14px; padding: 16px; margin-bottom: 16px;
+      box-shadow: 0 8px 25px rgba(14, 165, 233, 0.15);
+    }
+    .compare-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
+    }
+    .compare-title {
+      color: #7dd3fc; font-weight: 700; font-size: 14px;
+    }
+    .compare-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .compare-btn {
+      padding: 8px 14px; font-size: 12px; border-radius: 9px; font-weight: 700;
+    }
+    .compare-btn.keep { background: #22c55e; color: #0a1f12; border: 0; }
+    .compare-btn.keep:hover { background: #16a34a; }
+    .compare-btn.revert { background: transparent; border: 1px solid #f59e0b; color: #fbbf24; }
+    .compare-btn.revert:hover { background: #f59e0b; color: #1a1207; }
+    .compare-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    }
+    .compare-side {
+      background: #020617; border: 1px solid #1e293b; border-radius: 10px;
+      padding: 12px; max-height: 320px; overflow-y: auto;
+    }
+    .compare-side-label {
+      color: #94a3b8; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;
+    }
+    .compare-side.new .compare-side-label { color: #86efac; }
+    .compare-side.old .compare-side-label { color: #fbbf24; }
+    .compare-side-text {
+      color: #cbd5e1; font-size: 12px; line-height: 1.6;
+      white-space: pre-line;
+    }
+    .compare-changed-tag {
+      display: inline-block; background: #14532d; color: #86efac;
+      padding: 2px 7px; border-radius: 4px; font-size: 10px;
+      font-weight: 700; margin-left: 6px;
+    }
+    .compare-unchanged {
+      color: #475569; font-style: italic;
+    }
+    @media (max-width: 700px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    /* History modal entries */
+    .history-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 480px; overflow-y: auto;
+    }
+    .history-entry {
+      background: #020617; border: 1px solid #1e293b;
+      border-radius: 10px; padding: 12px;
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 10px; align-items: center;
+    }
+    .history-entry.current { border-color: #0ea5e9; background: #112538; }
+    .history-entry-info { min-width: 0; }
+    .history-entry-action {
+      color: #e2e8f0; font-weight: 700; font-size: 13px; margin-bottom: 2px;
+    }
+    .history-entry-note {
+      color: #94a3b8; font-size: 12px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .history-entry-time {
+      color: #64748b; font-size: 11px; margin-top: 2px;
+    }
+    .history-entry-actions { display: flex; gap: 6px; }
+    .history-entry-btn {
+      background: transparent; border: 1px solid #334155; color: #cbd5e1;
+      padding: 6px 10px; font-size: 11px; border-radius: 7px; font-weight: 700;
+    }
+    .history-entry-btn:hover { background: #1e293b; }
+    .history-entry-btn.current-tag {
+      background: #14532d; color: #86efac; border-color: #22c55e;
+      cursor: default;
+    }
+    .modal { background: #0f172a; border: 1px solid #1e293b; border-radius: 18px; padding: 24px; max-width: 600px; width: 100%; max-height: 85vh; overflow-y: auto; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-header h2 { margin: 0; font-size: 20px; }
+    .modal-close { background: transparent; border: 0; color: #64748b; font-size: 24px; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; }
+    .modal-close:hover { background: #1e293b; color: white; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .connection-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .connection-status.connected { background: #14532d; color: #86efac; }
+    .connection-status.disconnected { background: #1e293b; color: #94a3b8; }
+    @media (max-width: 1100px) { .grid-bottom { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 900px) {
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; z-index: 50; margin-left: -300px; }
+      .sidebar.open { margin-left: 0; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.5); }
+      .grid-top, .grid-bottom, .grid-extras, .settings-grid, .input-row { grid-template-columns: 1fr; }
+      h1 { font-size: 30px; }
+      .schedule-row { grid-template-columns: 1fr; }
+      .main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">BASILIC FLY STUDIO</div>
+        <button class="new-draft-btn" onclick="handleNewDraft()">+ New Draft</button>
+      </div>
+      <div class="sidebar-search">
+        <input id="draftSearch" type="search" placeholder="Search drafts..." oninput="renderDraftsList()" />
+      </div>
+      <div class="drafts-list" id="draftsList"></div>
+      <div class="sidebar-footer">
+        <button onclick="openSettings()" class="full-width">⚙ Settings &amp; Connections</button>
+        <button onclick="handleExportAll()">Export All</button>
+        <button onclick="handleImport()">Import</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <div class="header">
+          <div class="header-left">
+            <button class="menu-toggle" onclick="toggleSidebar()" title="Toggle drafts">☰</button>
+            <div>
+              <p class="eyebrow">Internal Module</p>
+              <h1>BFS Content Generator</h1>
+              <p class="subtitle">Generate, review, attach images, schedule, and publish across platforms.</p>
+            </div>
+          </div>
+          <div class="status-badge" id="statusBadge">Ready</div>
+        </div>
+
+        <div class="grid-top">
+          <div class="card">
+            <div class="card-title">Content Input</div>
+            <div class="field">
+              <label for="topicInput">Content Requirement</label>
+              <textarea id="topicInput" oninput="markDirty()" placeholder="Describe the topic or session..."></textarea>
+            </div>
+            <div class="input-row">
+              <div class="field">
+                <label for="toneInput">Tone</label>
+                <select id="toneInput" onchange="markDirty()">
+                  <option>Professional + Energetic</option>
+                  <option>Professional</option>
+                  <option>Energetic</option>
+                  <option>Statement-driven</option>
+                  <option>Encouraging</option>
+                  <option>Subtle and refined</option>
+                  <option>Celebratory</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lengthInput">Length</label>
+                <select id="lengthInput" onchange="markDirty()">
+                  <option value="standard">Standard</option>
+                  <option value="extended">Extended (longer)</option>
+                </select>
+              </div>
+            </div>
+            <button class="primary-btn" id="generateBtn" onclick="handleGenerate()">Generate Content</button>
+            <div id="providerHint" class="small-text" style="text-align: center; margin-top: 8px;"></div>
+          </div>
+
+          <div class="card">
+            <div id="versionBar" class="version-bar"></div>
+            <div class="tabs" id="tabsBar"></div>
+            <div id="outputArea">
+              <div class="empty-state">No content yet. Enter a requirement and click <strong>Generate Content</strong>.</div>
+            </div>
+            <div class="copy-row">
+              <button class="secondary-btn copy-btn" onclick="copyCurrentOutput()">Copy Current</button>
+              <button class="secondary-btn copy-btn" onclick="copyAllOutputs()">Copy All</button>
+              <button class="secondary-btn copy-btn" onclick="exportCurrentDraft()">Export Draft (JSON)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-bottom">
+          <div class="card">
+            <div class="card-title">Quality Check</div>
+            <div id="qualityChecklist"><div class="empty-state" style="padding: 16px 0;">Generate content to run checks.</div></div>
+            <button class="secondary-btn" onclick="setStatus('Under User Review')" style="width: 100%;">Mark for User Review</button>
+          </div>
+          <div class="card">
+            <div class="card-title">Review &amp; Refine</div>
+            <div class="field">
+              <textarea id="feedbackInput" placeholder="Feedback to apply: shorter, more subtle, expand opening, etc."></textarea>
+            </div>
+            <div class="button-grid">
+              <button class="secondary-btn" onclick="setFeedback('Make it longer with more detail and an extra paragraph')">Make Longer</button>
+              <button class="secondary-btn" onclick="setFeedback('Make it shorter and tighter')">Shorter</button>
+              <button class="secondary-btn" onclick="setFeedback('Make it subtle and refined')">Subtle</button>
+              <button class="secondary-btn" onclick="setFeedback('Make it more energetic and celebratory')">Energetic</button>
+            </div>
+            <button class="primary-btn" id="refineBtn" onclick="handleRefine()">Apply Refinement</button>
+          </div>
+          <div class="card">
+            <div class="card-title">Approval &amp; Status</div>
+            <div class="status-list" id="statusList"></div>
+            <br />
+            <button class="primary-btn" onclick="prepareApproval()">Prepare Approval Message</button>
+          </div>
+        </div>
+
+        <div class="grid-extras">
+          <div class="card">
+            <div class="card-title">Approval Log</div>
+            <div id="logArea"><div class="empty-state" style="padding: 16px 0;">No activity yet.</div></div>
+            <br />
+            <button class="secondary-btn" onclick="addManualLogEntry()" style="width: 100%;">+ Add Note to Log</button>
+          </div>
+          <div class="card">
+            <div class="card-title">Scheduling</div>
+            <div id="scheduleArea"><div class="empty-state" style="padding: 16px 0;">Generate content to schedule posts.</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Danger Zone</div>
+          <button class="danger-btn" onclick="handleDeleteDraft()">Delete Current Draft</button>
+        </div>
+      </div>
+    </main>
+
+    <div class="modal-overlay hidden" id="settingsModal" onclick="onModalBackdrop(event)">
+      <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h2>Settings &amp; Connections</h2>
+          <button class="modal-close" onclick="closeSettings()">&times;</button>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #1e293b;">
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-general')" style="width: auto; padding: 6px 11px; font-size: 12px;">General</button>
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-ai')" style="width: auto; padding: 6px 11px; font-size: 12px;">AI</button>
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-images')" style="width: auto; padding: 6px 11px; font-size: 12px;">Images</button>
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-approval')" style="width: auto; padding: 6px 11px; font-size: 12px;">Approval</button>
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-storage')" style="width: auto; padding: 6px 11px; font-size: 12px;">Storage</button>
+          <button class="secondary-btn" onclick="jumpToSettingsSection('section-connections')" style="width: auto; padding: 6px 11px; font-size: 12px;">Platforms</button>
+        </div>
+        <div id="section-general"></div>
+        <div class="settings-grid">
+          <div class="field"><label for="approverNameSetting">Default Approver</label><input id="approverNameSetting" type="text" /></div>
+          <div class="field"><label for="brandHashtagSetting">Brand Hashtag</label><input id="brandHashtagSetting" type="text" /></div>
+        </div>
+        <div class="field">
+          <label for="brandVoiceSetting">Brand Voice (system prompt)</label>
+          <textarea id="brandVoiceSetting" style="min-height: 200px;"></textarea>
+          <div class="small-text">This locks in BFS structural patterns and signature phrases. Edit to fine-tune the voice.</div>
+        </div>
+        <div class="field">
+          <label for="modelSetting">Model</label>
+          <select id="modelSetting">
+            <option value="claude-sonnet-4-20250514">Claude Sonnet 4</option>
+            <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5</option>
+          </select>
+        </div>
+
+        <div style="border-top: 1px solid #1e293b; margin: 18px 0;"></div>
+        <h3 id="section-ai" style="margin: 0 0 12px; font-size: 16px; color: #7dd3fc; scroll-margin-top: 80px;">AI Generation</h3>
+        <div id="apiKeyBanner" style="display:none; background: rgba(14, 165, 233, 0.06); border: 1px solid #0c4a6e; border-radius: 12px; padding: 12px; margin-bottom: 14px; color: #cbd5e1; font-size: 13px; line-height: 1.5;">
+          ℹ <strong>You're inside Claude Artifact</strong> — generation uses Anthropic's auto-injected key. The provider/key fields below only apply when you save this HTML and open it locally or host it.
+        </div>
+
+        <div class="field">
+          <label for="aiProviderSetting">AI Provider</label>
+          <select id="aiProviderSetting" onchange="onProviderChange()">
+            <option value="claude">Claude (Anthropic) — paid, ~$0.05/generation</option>
+            <option value="gemini">Gemini (Google) — free tier, no card needed</option>
+          </select>
+          <div class="small-text">Choose which AI service generates your content. Gemini's free tier is generous (250 generations/day) but may use prompts to improve Google's models. Claude requires paid credit but has stricter privacy.</div>
+        </div>
+
+        <div class="field" id="claudeProviderSection">
+          <label for="anthropicApiKeySetting">Anthropic API Key</label>
+          <input id="anthropicApiKeySetting" type="password" placeholder="sk-ant-api03-..." autocomplete="off" />
+          <div class="small-text">
+            Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:#7dd3fc;">console.anthropic.com</a> (sign up, add $5 credit, create key). Stored in your browser only.<br>
+            <strong style="color:#fbbf24;">⚠ Treat this like a password.</strong>
+          </div>
+        </div>
+
+        <div class="field" id="geminiProviderSection">
+          <label for="geminiApiKeySetting">Gemini API Key</label>
+          <input id="geminiApiKeySetting" type="password" placeholder="AIzaSy..." autocomplete="off" />
+          <div class="small-text">
+            Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#7dd3fc;">aistudio.google.com/apikey</a> — sign in with your BFS Google account, click <strong>Create API key</strong>, copy. No credit card required.<br>
+            <strong style="color:#fbbf24;">⚠ Treat this like a password.</strong> Note: Google's free tier may use prompts to improve their models.
+          </div>
+        </div>
+
+        <div class="field" id="geminiModelSection">
+          <label for="geminiModelSetting">Gemini Model</label>
+          <select id="geminiModelSetting">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash — recommended (10/min, 250/day free)</option>
+            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite — most generous (15/min, 1000/day free)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro — highest quality (5/min, 100/day free)</option>
+          </select>
+          <div class="small-text">Flash is the right balance for content generation. Pro is slower and stricter daily limits. Flash-Lite is fastest and most generous but slightly lower quality.</div>
+        </div>
+        <div style="border-top: 1px solid #1e293b; margin: 18px 0;"></div>
+        <h3 id="section-images" style="margin: 0 0 12px; font-size: 16px; color: #7dd3fc; scroll-margin-top: 80px;">Image Processing</h3>
+        <div class="settings-grid">
+          <div class="field"><label for="imageMaxDimSetting">Image Max Dim (px)</label><input id="imageMaxDimSetting" type="text" /></div>
+          <div class="field"><label for="imageQualitySetting">Image Quality (0.5–0.95)</label><input id="imageQualitySetting" type="text" /></div>
+        </div>
+        <div style="border-top: 1px solid #1e293b; margin: 18px 0;"></div>
+        <h3 id="section-approval" style="margin: 0 0 12px; font-size: 16px; color: #7dd3fc; scroll-margin-top: 80px;">Approval Delivery</h3>
+
+        <div id="approvalContextBanner" style="display:none; background: rgba(245, 158, 11, 0.08); border: 1px solid #78350f; border-radius: 12px; padding: 12px; margin-bottom: 14px; color: #fcd34d; font-size: 13px; line-height: 1.5;">
+          ⚠ <strong>Running in Claude Artifact preview.</strong> Auto-send via Apps Script can't work here — the artifact sandbox blocks outbound network calls. Use <strong>Copy &amp; Open Chat</strong> instead (works perfectly). Auto-send becomes available once you host this HTML on a real URL.
+        </div>
+
+        <div class="field">
+          <label for="chatSpaceUrlSetting">Google Chat Space URL <span style="color:#64748b; font-weight:normal;">(recommended)</span></label>
+          <input id="chatSpaceUrlSetting" type="url" placeholder="https://chat.google.com/room/..." />
+          <div class="small-text">When set, the "Open Chat" button takes you straight to your BFS Approvals space instead of the Chat homepage. To get this URL: open the space in Google Chat, click the space name at top, look for <strong>Copy link</strong> or <strong>Share</strong> option.</div>
+        </div>
+
+        <div class="field" style="opacity: 0.7;">
+          <label for="gchatWebhookSetting">Apps Script Web App URL <span style="color:#64748b; font-weight:normal;">(advanced — for hosted use)</span></label>
+          <input id="gchatWebhookSetting" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div class="small-text">For fully automatic sending. Requires hosting this HTML on a real URL (Vercel, GitHub Pages, etc.) — won't work from <code style="color:#7dd3fc;">file://</code> or inside Claude artifacts.</div>
+          <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+            <button class="secondary-btn" onclick="testAppsScriptConnection()" style="width: auto;">Test connection</button>
+            <button class="secondary-btn" onclick="openAppsScriptUrlInTab()" style="width: auto;">Open URL in new tab</button>
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid #1e293b; margin: 18px 0;"></div>
+        <h3 id="section-storage" style="margin: 0 0 12px; font-size: 16px; color: #7dd3fc; scroll-margin-top: 80px;">Storage</h3>
+        <div class="field">
+          <label>Local storage usage</label>
+          <div id="storageUsage" style="background: #020617; border: 1px solid #334155; border-radius: 12px; padding: 12px; font-size: 13px; color: #cbd5e1; line-height: 1.6;">
+            <span style="color: #64748b;">Loading...</span>
+          </div>
+          <div class="small-text">Browser localStorage typically maxes out at 5–10MB total per site. Drafts and images both count.</div>
+        </div>
+
+        <div style="border-top: 1px solid #1e293b; margin: 18px 0;"></div>
+        <h3 id="section-connections" style="margin: 0 0 12px; font-size: 16px; color: #7dd3fc; scroll-margin-top: 80px;">Backend &amp; Platform Connections</h3>
+        <div class="field">
+          <label for="backendUrlSetting">Backend URL (Vercel deployment)</label>
+          <input id="backendUrlSetting" type="url" placeholder="https://your-backend.vercel.app" />
+          <div class="small-text">Leave empty to disable API publishing. Manual share buttons still work.</div>
+        </div>
+        <div class="field">
+          <label>X (Twitter) Connection</label>
+          <div style="display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap;">
+            <span class="connection-status disconnected" id="xConnectionStatus">Not connected</span>
+            <button class="secondary-btn" onclick="connectX()" style="width: auto;">Connect X</button>
+            <button class="secondary-btn" onclick="disconnectX()" style="width: auto;">Disconnect</button>
+            <button class="secondary-btn" onclick="refreshXStatus()" style="width: auto;">Refresh</button>
+          </div>
+        </div>
+        <div class="copy-row">
+          <button class="primary-btn" onclick="saveSettings()" style="flex: 1;">Save Settings</button>
+          <button class="secondary-btn" onclick="resetSettings()">Reset to Defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImportFile(event)" />
+    <input type="file" id="imageUpload" accept="image/*" style="display:none" onchange="handleImageFile(event)" />
+
+    <div class="modal-overlay hidden" id="historyModal" onclick="onHistoryBackdrop(event)">
+      <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h2>Version History</h2>
+          <button class="modal-close" onclick="closeHistory()">&times;</button>
+        </div>
+        <div style="color: #94a3b8; font-size: 13px; line-height: 1.6; margin-bottom: 16px;">
+          Every generation, refinement, and regeneration creates a version. The most recent ${MAX_VERSIONS} versions are kept per draft. Click <strong>Restore</strong> on any version to bring it back as the current one — your current state is saved first so you can undo afterward.
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+    <div class="toast-container" id="toastContainer"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // STORAGE WRAPPER
+    // ============================================================
+    const storage = {
+      hasWindowStorage: typeof window.storage !== "undefined" && typeof window.storage.get === "function",
+      async get(key) { if (this.hasWindowStorage) { try { const r = await window.storage.get(key); return r ? r.value : null; } catch { return null; } } try { return localStorage.getItem(key); } catch { return null; } },
+      async set(key, value) { if (this.hasWindowStorage) { try { await window.storage.set(key, value); return true; } catch { return false; } } try { localStorage.setItem(key, value); return true; } catch { return false; } },
+      async delete(key) { if (this.hasWindowStorage) { try { await window.storage.delete(key); return true; } catch { return false; } } try { localStorage.removeItem(key); return true; } catch { return false; } },
+      async listKeys(prefix = "") { if (this.hasWindowStorage) { try { const r = await window.storage.list(prefix); return r ? r.keys : []; } catch { return []; } } try { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) out.push(k); } return out; } catch { return []; } }
+    };
+
+    // ============================================================
+    // CONSTANTS
+    // ============================================================
+    const PLATFORMS = ["blog", "linkedin", "instagram", "facebook", "x", "threads"];
+    const PLATFORM_LABELS = { blog: "Website Blog", linkedin: "LinkedIn", instagram: "Instagram", facebook: "Facebook", x: "X / Twitter", threads: "Threads" };
+    const LIMITS = { x: 280, threads: 500 };
+    const STATUSES = ["Ready", "Draft Created", "Under User Review", "Ready for Approval", "Sent for Approval", "Changes Requested", "Approved", "Ready for Scheduling", "Scheduled / Posted"];
+    const TABS = [
+      { id: "blog", label: "Website Blog" }, { id: "linkedin", label: "LinkedIn" },
+      { id: "instagram", label: "Instagram" }, { id: "facebook", label: "Facebook" },
+      { id: "short", label: "X / Threads" }, { id: "approval", label: "Approval" }
+    ];
+
+    // ============================================================
+    // BRAND VOICE — calibrated to BFS reference style
+    // ============================================================
+    // The blog reference (Oscars 2026 post) is ~5 paragraphs, ~500 words,
+    // with a specific structural arc and signature phrases. This default
+    // bakes that into the system prompt.
+    const DEFAULT_BRAND_VOICE = `You write content for Basilic Fly Studio (BFS), a leading VFX and visual effects studio founded in 2013, headquartered in Chennai with offices in Pune, London, Vancouver, and Paris (through subsidiary One of Us). The studio's voice is warm, institutional, grounded, and emphasizes craft, learning, collaboration, and visual storytelling. BFS speaks like a thoughtful studio insider — proud but never boastful, celebratory but never hyped.
+
+Signature phrases the studio uses naturally: "proudly extends," "heartfelt congratulations," "takes great pride in being part of," "stands as a tribute to," "celebration of collective artistry," "reflects the immense effort," "marker of how far the studio has come," "more than an occasion to celebrate," "ever-expanding possibilities of visual storytelling," "creating with purpose, storytelling that resonates."
+
+Voice guardrails:
+- Use British/Indian English spellings ("recognised", "honoured", "centre") consistently.
+- Always refer to the studio by full name "Basilic Fly Studio" on first mention; "BFS" or "the studio" thereafter.
+- Avoid hype, cliches, and generic AI-sounding phrases like "in today's fast-paced world", "unlock potential", "game-changing", "revolutionize", "leverage", "synergy".
+- Avoid first-person plural ("we", "our") in formal blog posts — use third-person ("Basilic Fly Studio", "the studio"). On social captions, "we" and "our" are acceptable and warmer.
+- Celebrate collaboration and the wider creative ecosystem, not just BFS itself.
+
+Structural arc for blog posts (5 paragraphs, ~450-550 words):
+1. Opening: warm institutional statement that congratulates / acknowledges / contextualizes the topic, with a sentence about what the moment represents in the wider craft.
+2. Headline achievement: name the specific milestone, describe what it reflects, and credit the collaborators / contributors / artists involved.
+3. Adjacent recognitions: list other related items, films, people, or honours with brief but warm acknowledgment.
+4. BFS journey context: connect the moment to the studio's broader trajectory — global expansion, partnerships, capability, ambition.
+5. Forward-looking close: frame this as "more than a moment" and gesture toward the studio's continuing direction and the future of visual storytelling.`;
+
+    const SYSTEM_PROMPT_TAIL = `\n\nYou output ONLY a single JSON object. No preamble. No markdown code fences. No explanation. All strings must be valid JSON (use \\n for newlines inside string values, escape any quotes).`;
+
+    const DEFAULT_SETTINGS = {
+      approverName: "Zameer", brandHashtag: "#BasilicFlyStudio", brandVoice: DEFAULT_BRAND_VOICE,
+      model: "claude-sonnet-4-20250514", imageMaxDim: 1600, imageQuality: 0.85, backendUrl: "",
+      gchatWebhookUrl: "",
+      chatSpaceUrl: "",
+      anthropicApiKey: "",
+      // AI provider routing: "claude" (Anthropic) or "gemini" (Google).
+      // Auto-set to "claude" inside Claude artifact (key auto-injected, free).
+      // For standalone HTML use, "gemini" is recommended (free tier, no card).
+      aiProvider: "claude",
+      geminiApiKey: "",
+      geminiModel: "gemini-2.5-flash"  // free tier: 10 RPM / 250 RPD, good quality
+    };
+
+    // Detect whether we're running inside a Claude artifact iframe.
+    // window.storage is only present in artifact-hosted pages, so it's a reliable signal.
+    // Used to tailor the UI: in artifacts, external fetch is blocked, so we lead with manual.
+    function isLikelyArtifact() {
+      return typeof window.storage !== "undefined" && typeof window.storage.get === "function";
+    }
+    const MAX_ORIGINAL_FILE_SIZE = 25 * 1024 * 1024;
+    const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+    // ============================================================
+    // LENGTH SPECS — reference the BFS samples
+    // ============================================================
+    const LENGTH_SPECS = {
+      standard: {
+        blog: { paragraphs: "5 paragraphs", words: "450-550 words" },
+        social: { sentences: "3-4 sentences", words: "60-110 words" }
+      },
+      extended: {
+        blog: { paragraphs: "6-7 paragraphs", words: "700-900 words" },
+        social: { sentences: "5-7 sentences", words: "120-200 words" }
+      }
+    };
+
+    // ============================================================
+    // STATE
+    // ============================================================
+    const state = {
+      drafts: {}, currentDraftId: null, settings: { ...DEFAULT_SETTINGS },
+      ui: { currentTab: "blog", sidebarOpen: window.innerWidth > 900, isGenerating: false, isRefining: false, imageUploadTarget: null },
+      imageCache: {},
+      connections: { x: { connected: false, expiresInSeconds: 0 } }
+    };
+
+    function newDraft() {
+      const id = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const ts = Date.now();
+      const images = {}; PLATFORMS.forEach(p => { images[p] = null; });
+      const schedule = {};
+      PLATFORMS.forEach(p => { schedule[p] = { scheduledFor: "", posted: false, postedAt: null }; });
+      return {
+        id, title: "Untitled draft", topic: "", tone: "Professional + Energetic",
+        length: "standard",
+        outputs: null, status: "Ready", images, schedule,
+        // Version history: array of { ts, action, note, outputs }
+        // Index 0 = oldest, last = newest. currentVersionIndex points to the
+        // currently displayed version. Undo decrements, redo increments.
+        versions: [],
+        currentVersionIndex: -1,
+        // Pending compare: when set, shows the old-vs-new side-by-side panel.
+        // { previousOutputs, action, note } — cleared when user picks Keep or Revert.
+        pendingCompare: null,
+        log: [{ ts, action: "Created", note: "" }], createdAt: ts, updatedAt: ts
+      };
+    }
+
+    const MAX_VERSIONS = 20;
+
+    // Snapshot the current outputs into the versions stack with given metadata.
+    // Discards any "future" versions if we're not at the head (standard undo behavior).
+    function pushVersion(draft, action, note = "") {
+      if (!draft.outputs) return;
+      if (!Array.isArray(draft.versions)) draft.versions = [];
+      // If we've undone and are now branching, discard the redo tail
+      if (draft.currentVersionIndex >= 0 && draft.currentVersionIndex < draft.versions.length - 1) {
+        draft.versions = draft.versions.slice(0, draft.currentVersionIndex + 1);
+      }
+      draft.versions.push({
+        ts: Date.now(),
+        action,
+        note,
+        outputs: JSON.parse(JSON.stringify(draft.outputs))
+      });
+      // Cap at MAX_VERSIONS — drop oldest
+      if (draft.versions.length > MAX_VERSIONS) {
+        draft.versions = draft.versions.slice(draft.versions.length - MAX_VERSIONS);
+      }
+      draft.currentVersionIndex = draft.versions.length - 1;
+    }
+
+    function canUndo(draft) {
+      return draft && Array.isArray(draft.versions) && draft.currentVersionIndex > 0;
+    }
+
+    function canRedo(draft) {
+      return draft && Array.isArray(draft.versions) && draft.currentVersionIndex >= 0
+        && draft.currentVersionIndex < draft.versions.length - 1;
+    }
+
+    function jumpToVersion(draft, index) {
+      if (!draft || !Array.isArray(draft.versions)) return false;
+      if (index < 0 || index >= draft.versions.length) return false;
+      draft.currentVersionIndex = index;
+      draft.outputs = JSON.parse(JSON.stringify(draft.versions[index].outputs));
+      draft.pendingCompare = null;
+      return true;
+    }
+
+    // ============================================================
+    // PERSISTENCE
+    // ============================================================
+    async function loadAllFromStorage() {
+      const settingsRaw = await storage.get("bfs:settings");
+      if (settingsRaw) { try { state.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(settingsRaw) }; } catch {} }
+      const keys = await storage.listKeys("bfs:drafts:");
+      for (const k of keys) {
+        const raw = await storage.get(k); if (!raw) continue;
+        try {
+          const d = JSON.parse(raw);
+          if (d && d.id) {
+            if (!d.images) { d.images = {}; PLATFORMS.forEach(p => { d.images[p] = null; }); }
+            if (!d.length) d.length = "standard";
+            if (!Array.isArray(d.versions)) d.versions = [];
+            if (typeof d.currentVersionIndex !== "number") d.currentVersionIndex = d.versions.length - 1;
+            if (d.pendingCompare === undefined) d.pendingCompare = null;
+            // If draft has outputs but no version history, seed v1 from current outputs
+            if (d.outputs && d.versions.length === 0) {
+              d.versions.push({
+                ts: d.createdAt || Date.now(),
+                action: "Initial",
+                note: "Imported / restored from previous session",
+                outputs: JSON.parse(JSON.stringify(d.outputs))
+              });
+              d.currentVersionIndex = 0;
+            }
+            state.drafts[d.id] = d;
+          }
+        } catch {}
+      }
+      const meta = await storage.get("bfs:meta");
+      if (meta) { try { const m = JSON.parse(meta); if (m.currentDraftId && state.drafts[m.currentDraftId]) state.currentDraftId = m.currentDraftId; } catch {} }
+      if (Object.keys(state.drafts).length === 0) {
+        const d = newDraft();
+        d.topic = "Basilic Bytes session on AI-driven 3D video creation";
+        d.title = computeTitle(d);
+        state.drafts[d.id] = d; state.currentDraftId = d.id;
+        await persistDraft(d);
+      }
+      if (!state.currentDraftId || !state.drafts[state.currentDraftId]) state.currentDraftId = Object.keys(state.drafts)[0];
+      await persistMeta();
+    }
+
+    async function persistDraft(draft) { draft.updatedAt = Date.now(); await storage.set(`bfs:drafts:${draft.id}`, JSON.stringify(draft)); }
+    async function persistSettings() { await storage.set("bfs:settings", JSON.stringify(state.settings)); }
+    async function persistMeta() { await storage.set("bfs:meta", JSON.stringify({ currentDraftId: state.currentDraftId })); }
+
+    function imageStorageKey(draftId, platform) { return `bfs:images:${draftId}:${platform}`; }
+    async function saveImageData(draftId, platform, dataUrl) { await storage.set(imageStorageKey(draftId, platform), dataUrl); state.imageCache[`${draftId}:${platform}`] = dataUrl; }
+    async function loadImageData(draftId, platform) {
+      const cacheKey = `${draftId}:${platform}`;
+      if (state.imageCache[cacheKey]) return state.imageCache[cacheKey];
+      const raw = await storage.get(imageStorageKey(draftId, platform));
+      if (raw) state.imageCache[cacheKey] = raw;
+      return raw;
+    }
+    async function deleteImageData(draftId, platform) { await storage.delete(imageStorageKey(draftId, platform)); delete state.imageCache[`${draftId}:${platform}`]; }
+    async function deleteAllImagesForDraft(draftId) { for (const p of PLATFORMS) await deleteImageData(draftId, p); }
+
+    function getCurrentDraft() { return state.drafts[state.currentDraftId] || null; }
+    function computeTitle(draft) { if (!draft.topic) return "Untitled draft"; const t = draft.topic.trim(); return t.length > 50 ? t.slice(0, 50).trim() + "…" : t; }
+
+    function logEntry(action, note = "") {
+      const d = getCurrentDraft(); if (!d) return;
+      d.log.push({ ts: Date.now(), action, note });
+      persistDraft(d); renderLog();
+    }
+
+    function markDirty() {
+      const d = getCurrentDraft(); if (!d) return;
+      d.topic = document.getElementById("topicInput").value;
+      d.tone = document.getElementById("toneInput").value;
+      d.length = document.getElementById("lengthInput").value;
+      d.title = computeTitle(d);
+      persistDraft(d); renderDraftsList();
+    }
+
+    // ============================================================
+    // CLAUDE API
+    // ============================================================
+    // Top-level AI dispatcher. Routes to the configured provider.
+    // Inside Claude artifact, always uses Claude (key auto-injected). Outside,
+    // honors the user's choice of "claude" or "gemini" from Settings.
+    async function callClaude(systemPrompt, userPrompt, maxTokens = 3500) {
+      const inArtifact = isLikelyArtifact();
+      const provider = inArtifact ? "claude" : (state.settings.aiProvider || "claude");
+      if (provider === "gemini") {
+        return await callGeminiAPI(systemPrompt, userPrompt, maxTokens);
+      }
+      return await callClaudeAPI(systemPrompt, userPrompt, maxTokens, inArtifact);
+    }
+
+    async function callClaudeAPI(systemPrompt, userPrompt, maxTokens, inArtifact) {
+      const headers = { "Content-Type": "application/json" };
+      if (!inArtifact) {
+        const userKey = (state.settings.anthropicApiKey || "").trim();
+        if (!userKey) {
+          throw new Error("No Anthropic API key set. Open Settings → AI Generation → paste your key, or switch the AI Provider to Gemini for a free option.");
+        }
+        if (!userKey.startsWith("sk-ant-")) {
+          throw new Error("That doesn't look like an Anthropic API key (should start with 'sk-ant-').");
+        }
+        headers["x-api-key"] = userKey;
+        headers["anthropic-version"] = "2023-06-01";
+        headers["anthropic-dangerous-direct-browser-access"] = "true";
+      }
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers,
+        body: JSON.stringify({
+          model: state.settings.model || DEFAULT_SETTINGS.model,
+          max_tokens: maxTokens, system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }]
+        })
+      });
+      if (!response.ok) {
+        const t = await response.text();
+        if (response.status === 401) throw new Error("Anthropic API key rejected. Check it's correct and you have credit.");
+        if (response.status === 429) throw new Error("Rate limited or out of Anthropic credit.");
+        throw new Error(`Anthropic API ${response.status}: ${t.slice(0, 180)}`);
+      }
+      const data = await response.json();
+      return data.content.map(b => b.type === "text" ? b.text : "").filter(Boolean).join("\n");
+    }
+
+    // Gemini API call. Uses Google's generateContent endpoint with x-goog-api-key
+    // header. Forces JSON-mode response so we don't get markdown code fences.
+    // Retries automatically on 503 (server overload) which is common on the free tier
+    // during peak hours.
+    async function callGeminiAPI(systemPrompt, userPrompt, maxTokens) {
+      const userKey = (state.settings.geminiApiKey || "").trim();
+      if (!userKey) {
+        throw new Error("No Gemini API key set. Open Settings → AI Generation → paste your Gemini key. Get one free at aistudio.google.com.");
+      }
+      const model = state.settings.geminiModel || DEFAULT_SETTINGS.geminiModel;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const requestBody = JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          temperature: 0.7,
+          responseMimeType: "application/json"
+        }
+      });
+
+      // Retry up to 3 times on 503 (overload) with exponential backoff: 2s, 5s, 10s.
+      // Common during free-tier peak hours; usually clears within seconds.
+      const maxRetries = 3;
+      const delays = [2000, 5000, 10000];
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": userKey
+          },
+          body: requestBody
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const cand = data?.candidates?.[0];
+          if (!cand) {
+            throw new Error("Gemini returned no candidates. Prompt may have been blocked by safety filters.");
+          }
+          if (cand.finishReason && cand.finishReason !== "STOP" && cand.finishReason !== "MAX_TOKENS") {
+            throw new Error(`Gemini stopped early: ${cand.finishReason}. May have hit a safety filter.`);
+          }
+          const text = (cand.content?.parts || []).map(p => p.text || "").filter(Boolean).join("\n");
+          if (!text) throw new Error("Gemini returned an empty response.");
+          return text;
+        }
+
+        // Retry on 503 (overload) and 429 (rate limit) — both are transient
+        if ((response.status === 503 || response.status === 429) && attempt < maxRetries) {
+          const delay = delays[attempt];
+          // Surface the retry attempt so the user knows we're still working
+          showToast(`Gemini busy (${response.status}). Retrying in ${delay/1000}s... (${attempt + 1}/${maxRetries})`, "info");
+          await new Promise(r => setTimeout(r, delay));
+          continue;
+        }
+
+        // Final error after retries exhausted, or non-retryable error
+        const t = await response.text();
+        if (response.status === 400 && t.includes("API_KEY_INVALID")) {
+          throw new Error("Gemini API key rejected. Get a fresh one at aistudio.google.com.");
+        }
+        if (response.status === 429) {
+          throw new Error("Gemini daily quota hit (250/day on Flash, 1000/day on Flash-Lite). Switch model in Settings or wait until tomorrow.");
+        }
+        if (response.status === 503) {
+          throw new Error("Gemini servers are overloaded. Tried 3 times. Wait a minute and retry, or switch to Flash-Lite in Settings (often has more capacity).");
+        }
+        if (response.status === 403) {
+          throw new Error("Gemini access denied. Check the key is enabled and your region supports the free tier (EU/UK/Switzerland are paid-only).");
+        }
+        throw new Error(`Gemini API ${response.status}: ${t.slice(0, 200)}`);
+      }
+    }
+
+    function extractJSON(text) {
+      let cleaned = text.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
+      const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
+      if (start !== -1 && end !== -1) cleaned = cleaned.slice(start, end + 1);
+      return JSON.parse(cleaned);
+    }
+
+    function buildSystemPrompt() { return (state.settings.brandVoice || DEFAULT_BRAND_VOICE) + SYSTEM_PROMPT_TAIL; }
+
+    function buildContentPrompt(topic, tone, length, brandHashtag, feedback, existing) {
+      const refinementBlock = feedback ? `\nRefinement notes (apply): ${feedback}\n` : "";
+      const existingBlock = existing ? `\nCurrent draft to revise:\n${JSON.stringify(existing, null, 2)}\n` : "";
+      const blogSpec = LENGTH_SPECS[length].blog;
+      const socialSpec = LENGTH_SPECS[length].social;
+
+      return `Topic: ${topic}
+Tone: ${tone}
+Length preference: ${length}
+Brand hashtag (must appear in the hashtags string): ${brandHashtag}
+${refinementBlock}${existingBlock}
+Produce a JSON object with EXACTLY these keys:
+
+- "blogTitle": compelling, descriptive title under 90 characters. No clickbait.
+- "blog": ${blogSpec.paragraphs}, approximately ${blogSpec.words}. Use \\n\\n between paragraphs. Follow the structural arc from the brand voice (opening congratulations/context → headline achievement → adjacent recognitions → BFS journey context → forward-looking close). Use signature BFS phrases naturally where they fit. Third-person voice. No marketing hype.
+- "linkedin": ${socialSpec.sentences}, approximately ${socialSpec.words}. Professional and warm. Reference the wider craft/collaboration. May use "we" or "our" sparingly. End the caption with TWO newlines (\\n\\n) followed by all 5 hashtags from the hashtags field, space-separated.
+- "instagram": ${socialSpec.sentences}, approximately ${socialSpec.words}. Visual, evocative, and engaging. May use "we" or "our" naturally. End the caption with TWO newlines (\\n\\n) followed by all 5 hashtags from the hashtags field, space-separated.
+- "facebook": ${socialSpec.sentences}, approximately ${socialSpec.words}. Conversational and accessible. May use "we" or "our". End the caption with TWO newlines (\\n\\n) followed by all 5 hashtags from the hashtags field, space-separated.
+- "x": post under ${LIMITS.x - 10} characters TOTAL including the hashtags appended at the end.
+- "threads": post under ${LIMITS.threads - 10} characters TOTAL including the hashtags appended at the end.
+- "hashtags": ONE string of EXACTLY 5 space-separated hashtags. Must include ${brandHashtag}. The other 4 should be specific to the topic, VFX/visual effects craft, or studio culture. No generic filler tags like #motivation or #success.
+
+Output the JSON object only.`;
+    }
+
+    function buildPlatformPrompt(platform, topic, tone, length, brandHashtag, hashtags, currentOutputs) {
+      const blogSpec = LENGTH_SPECS[length].blog;
+      const socialSpec = LENGTH_SPECS[length].social;
+      const specs = {
+        blog: `${blogSpec.paragraphs} (~${blogSpec.words}), \\n\\n between them. Follow the BFS structural arc. Return {"blogTitle": "...", "blog": "..."}`,
+        linkedin: `${socialSpec.sentences} (~${socialSpec.words}), professional. End with \\n\\n followed by these 5 hashtags space-separated: ${hashtags}. Return {"linkedin": "..."}`,
+        instagram: `${socialSpec.sentences} (~${socialSpec.words}), engaging. End with \\n\\n followed by these 5 hashtags space-separated: ${hashtags}. Return {"instagram": "..."}`,
+        facebook: `${socialSpec.sentences} (~${socialSpec.words}), conversational. End with \\n\\n followed by these 5 hashtags space-separated: ${hashtags}. Return {"facebook": "..."}`,
+        x: `Post under ${LIMITS.x - 10} chars TOTAL including these hashtags appended at end: ${hashtags}. Return {"x": "..."}`,
+        threads: `Post under ${LIMITS.threads - 10} chars TOTAL including these hashtags appended at end: ${hashtags}. Return {"threads": "..."}`
+      };
+      return `Topic: ${topic}\nTone: ${tone}\nLength: ${length}\nBrand hashtag: ${brandHashtag}\n\nExisting draft (for context, do not repeat verbatim):\n${JSON.stringify(currentOutputs, null, 2)}\n\nRegenerate ONLY ${platform}. ${specs[platform]}\n\nOutput only the JSON object.`;
+    }
+
+    async function generateAllContent({ topic, tone, length, brandHashtag, feedback, existing }) {
+      const text = await callClaude(buildSystemPrompt(), buildContentPrompt(topic, tone, length, brandHashtag, feedback, existing), 4000);
+      return extractJSON(text);
+    }
+
+    async function regeneratePlatformContent({ platform, topic, tone, length, brandHashtag, hashtags, current }) {
+      const text = await callClaude(buildSystemPrompt(), buildPlatformPrompt(platform, topic, tone, length, brandHashtag, hashtags, current), 2000);
+      return extractJSON(text);
+    }
+
+    // ============================================================
+    // BACKEND (X publishing)
+    // ============================================================
+    function backendUrl() { return (state.settings.backendUrl || "").trim().replace(/\/$/, ""); }
+
+    async function refreshXStatus() {
+      const url = backendUrl();
+      if (!url) { state.connections.x = { connected: false, expiresInSeconds: 0 }; updateXConnectionUI(); return; }
+      try {
+        const res = await fetch(`${url}/api/x/status`);
+        const data = await res.json();
+        state.connections.x = { connected: !!data.connected, expiresInSeconds: data.expiresInSeconds || 0 };
+      } catch { state.connections.x = { connected: false, expiresInSeconds: 0 }; }
+      updateXConnectionUI(); renderOutput();
+    }
+
+    function updateXConnectionUI() {
+      const el = document.getElementById("xConnectionStatus"); if (!el) return;
+      if (state.connections.x.connected) {
+        const days = Math.round((state.connections.x.expiresInSeconds || 0) / 86400);
+        el.className = "connection-status connected";
+        el.textContent = `✓ Connected${days > 0 ? ` (${days}d)` : ""}`;
+      } else { el.className = "connection-status disconnected"; el.textContent = "Not connected"; }
+    }
+
+    function connectX() {
+      const url = backendUrl();
+      if (!url) { showToast("Set Backend URL first.", "error"); return; }
+      window.open(`${url}/api/x/auth-start`, "_blank");
+      showToast("Complete the connection in the new tab, then click Refresh.", "info");
+    }
+
+    async function disconnectX() {
+      const url = backendUrl(); if (!url) return;
+      if (!confirm("Disconnect X?")) return;
+      try { await fetch(`${url}/api/x/disconnect`, { method: "POST" }); showToast("X disconnected.", "success"); await refreshXStatus(); }
+      catch (err) { showToast("Disconnect failed: " + err.message, "error"); }
+    }
+
+    async function publishToX() {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) { showToast("Generate content first.", "info"); return; }
+      const url = backendUrl();
+      if (!url) { showToast("Set Backend URL in Settings first.", "error"); return; }
+      if (!state.connections.x.connected) { showToast("Connect X first in Settings.", "error"); return; }
+      const text = d.outputs.x;
+      if (!text) { showToast("No X content to publish.", "error"); return; }
+      if (text.length > LIMITS.x) { showToast(`Text too long (${text.length}/${LIMITS.x}).`, "error"); return; }
+      const imgDataUrl = d.images.x ? await loadImageData(d.id, "x") : null;
+      const btn = document.getElementById("publish-x-api");
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>Publishing...`; }
+      try {
+        const res = await fetch(`${url}/api/x/post`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, imageDataUrl: imgDataUrl })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        d.schedule.x.posted = true; d.schedule.x.postedAt = new Date().toISOString();
+        await persistDraft(d);
+        logEntry("Posted to X via API", data.url || data.tweetId || "");
+        renderSchedule();
+        showToast("Posted to X!", "success");
+        if (data.url) window.open(data.url, "_blank");
+      } catch (err) {
+        showToast("X publish failed: " + err.message, "error");
+        logEntry("X publish failed", err.message);
+      } finally { if (btn) { btn.disabled = false; renderOutput(); } }
+    }
+
+    // ============================================================
+    // MANUAL SHARE
+    // ============================================================
+    function shareToLinkedIn(text) { navigator.clipboard.writeText(text).catch(() => {}); window.open("https://www.linkedin.com/feed/?shareActive=true", "_blank"); showToast("Caption copied. Paste into LinkedIn.", "info"); }
+    function shareToFacebook(text) { navigator.clipboard.writeText(text).catch(() => {}); window.open("https://www.facebook.com/", "_blank"); showToast("Caption copied. Paste into Facebook.", "info"); }
+    function shareToInstagram(text) { navigator.clipboard.writeText(text).catch(() => {}); window.open("https://www.instagram.com/", "_blank"); showToast("Caption copied. Paste into Instagram.", "info"); }
+    function shareToX(text) { window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank"); }
+    function shareToThreads(text) { window.open(`https://www.threads.net/intent/post?text=${encodeURIComponent(text)}`, "_blank"); }
+
+    // Copies the approval message and opens Google Chat in a new tab.
+    // If the user has set a specific Chat space URL in Settings, opens that
+    // space directly so they land in the right conversation. Otherwise opens
+    // the Chat homepage and they navigate to the right space themselves.
+    async function sendApprovalToGoogleChat() {
+      const text = buildApprovalMessage();
+      if (!text || text.length < 20) {
+        showToast("Generate content first.", "info");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Approval message copied. Paste it into Google Chat.", "success");
+      } catch {
+        // Fallback for non-HTTPS / older browsers
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); showToast("Approval message copied.", "success"); }
+        catch { showToast("Couldn't auto-copy. Use 'Copy Current' button instead.", "error"); return; }
+        finally { document.body.removeChild(ta); }
+      }
+      // Set status and log BEFORE opening tab so they happen even if popup is blocked
+      setStatus("Sent for Approval");
+      logEntry("Approval sent via Google Chat", `To: ${state.settings.approverName}`);
+      // Open the specific space if configured, otherwise the Chat homepage
+      const target = (state.settings.chatSpaceUrl || "").trim() || "https://chat.google.com";
+      window.open(target, "_blank");
+    }
+
+    // Diagnostic: open the Apps Script URL in a new tab so the user can see
+    // whether it responds at all. Useful first check when "Failed to fetch"
+    // happens — distinguishes URL/access issues from CORS issues.
+    function openAppsScriptUrlInTab() {
+      const url = (document.getElementById("gchatWebhookSetting").value || "").trim();
+      if (!url) { showToast("Paste the URL first.", "info"); return; }
+      window.open(url, "_blank");
+    }
+
+    // Diagnostic: GET the Apps Script URL and report what came back.
+    // If GET works but POST fails, it's a CORS preflight issue.
+    // If GET fails too, it's a deployment access or URL problem.
+    async function testAppsScriptConnection() {
+      const url = (document.getElementById("gchatWebhookSetting").value || "").trim();
+      if (!url) { showToast("Paste the Apps Script URL first.", "info"); return; }
+      if (url.startsWith("https://chat.googleapis.com/")) {
+        showToast("That's a Chat webhook URL, not an Apps Script URL. They're different.", "error");
+        return;
+      }
+      if (!url.startsWith("https://script.google.com/")) {
+        showToast("URL should start with https://script.google.com/", "error");
+        return;
+      }
+      showToast("Testing...", "info");
+      try {
+        const res = await fetch(url, { method: "GET", redirect: "follow" });
+        const body = await res.text();
+        // If the response looks like our doGet JSON, the connection works
+        if (body.includes('"ok":true') || body.includes('BFS Approval Proxy is running')) {
+          showToast("✓ Connection works. Apps Script is reachable.", "success");
+          console.log("Apps Script GET response:", body.slice(0, 500));
+          return;
+        }
+        // If we get HTML back with "Sign in" — access is wrong
+        if (body.includes("accounts.google.com") || body.toLowerCase().includes("sign in")) {
+          showToast("Apps Script requires sign-in. Redeploy with 'Who has access: Anyone'.", "error");
+          return;
+        }
+        // If we get the "Script function not found" error, that's actually OK
+        // (means our doGet isn't deployed yet but the URL is reachable)
+        if (body.includes("Script function not found")) {
+          showToast("URL works but doGet isn't deployed yet. Update the Apps Script with the new code and redeploy.", "info");
+          return;
+        }
+        showToast("Got a response but it doesn't look right. Check console for details.", "error");
+        console.log("Unexpected GET response:", body.slice(0, 1000));
+      } catch (err) {
+        const msg = err.message || String(err);
+        if (msg.includes("Failed to fetch")) {
+          showToast("Cannot reach the URL at all. Most likely cause: the deployment isn't set to 'Anyone' access. Try the 'Open URL in new tab' button to check.", "error");
+        } else {
+          showToast(`Test failed: ${msg}`, "error");
+        }
+        console.error("Apps Script test error:", err);
+      }
+    }
+
+    // Sends the approval message to Google Chat via an Apps Script proxy.
+    // Browsers can't call Chat webhooks directly (CORS), so the user creates
+    // a tiny Apps Script web app that forwards browser POSTs to the real
+    // Chat webhook. The Apps Script URL goes in Settings → Approval Delivery.
+    async function sendApprovalViaChatWebhook() {
+      const url = (state.settings.gchatWebhookUrl || "").trim();
+      if (!url) {
+        showToast("No Apps Script URL set. Open Settings → Approval Delivery and paste your Apps Script web app URL.", "error");
+        return;
+      }
+      // Catch the most common mistake: pasting the Chat webhook URL directly.
+      if (url.startsWith("https://chat.googleapis.com/")) {
+        showToast("That's the direct Chat webhook URL — browsers can't call it. You need an Apps Script proxy. See setup notes.", "error");
+        return;
+      }
+      if (!url.startsWith("https://script.google.com/")) {
+        showToast("URL doesn't look right. Should start with https://script.google.com/macros/s/...", "error");
+        return;
+      }
+
+      const text = buildApprovalMessage();
+      if (!text || text.length < 20) {
+        showToast("Generate content first.", "info");
+        return;
+      }
+
+      const btn = document.getElementById("sendChatWebhookBtn");
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>Sending...`; }
+
+      try {
+        // Apps Script web apps return CORS-friendly headers when deployed
+        // with "Anyone" access. We use text/plain to avoid CORS preflight,
+        // which Apps Script doesn't always handle gracefully.
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ text }),
+          redirect: "follow"
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Apps Script returned ${res.status}: ${errText.slice(0, 200)}`);
+        }
+        // Apps Script response: { ok: true/false, status?, error? }
+        let result;
+        try { result = await res.json(); }
+        catch { result = { ok: true }; } // tolerate empty/non-json success
+        if (!result.ok) {
+          throw new Error(result.error || `Chat returned status ${result.status || "unknown"}`);
+        }
+        setStatus("Sent for Approval");
+        logEntry("Approval sent via Chat (Apps Script)", `To: ${state.settings.approverName}`);
+        renderAll();
+        showToast(`✓ Sent to Google Chat. ${state.settings.approverName} should see it now.`, "success");
+      } catch (err) {
+        console.error("Chat send failed:", err);
+        const msg = err.message || String(err);
+        if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
+          showToast("Couldn't reach Apps Script. Check the URL is correct and the deployment is set to 'Anyone' access.", "error");
+        } else {
+          showToast(`Send failed: ${msg}`, "error");
+        }
+      } finally {
+        if (btn) { btn.disabled = false; renderOutput(); }
+      }
+    }
+
+    async function downloadImage(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.images[platform]) { showToast("No image attached.", "info"); return; }
+      const dataUrl = await loadImageData(d.id, platform);
+      if (!dataUrl) return;
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `bfs-${platform}-${Date.now()}.${dataUrl.includes("png") ? "png" : "jpg"}`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      showToast("Image downloaded.", "success");
+    }
+
+    // ============================================================
+    // IMAGE PROCESSING
+    // ============================================================
+    // Read a File into a data URL via FileReader. More reliable than
+    // URL.createObjectURL inside sandboxed iframes (Claude artifacts) where
+    // blob URL bindings can be stripped by the sandbox.
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error(`FileReader could not read the file: ${reader.error?.message || reader.error?.name || "unknown"}`));
+        reader.onabort = () => reject(new Error("File read was aborted."));
+        try { reader.readAsDataURL(file); }
+        catch (err) { reject(new Error(`FileReader threw: ${err.message}`)); }
+      });
+    }
+
+    function loadImageElement(file) {
+      return new Promise(async (resolve, reject) => {
+        let dataUrl;
+        try {
+          dataUrl = await readFileAsDataURL(file);
+        } catch (readErr) {
+          return reject(readErr);
+        }
+        if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) {
+          return reject(new Error("FileReader returned invalid data."));
+        }
+
+        const img = new Image();
+        img.onload = async () => {
+          try {
+            if (typeof img.decode === "function") await img.decode();
+            resolve(img);
+          } catch (decodeErr) {
+            reject(new Error(`Image decoded with errors: ${decodeErr.message || decodeErr.name}. Try re-saving the image as a standard JPEG/PNG.`));
+          }
+        };
+        img.onerror = () => {
+          reject(new Error(`Browser refused to load this image even after reading it as a data URL. The file may use an unsupported color profile, be corrupt, or contain non-standard chunks. Try re-saving as a standard JPEG (sRGB) and uploading again.`));
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    async function processImage(file) {
+      const maxDim = Number(state.settings.imageMaxDim) || DEFAULT_SETTINGS.imageMaxDim;
+      const quality = Number(state.settings.imageQuality) || DEFAULT_SETTINGS.imageQuality;
+
+      // Browser canvas limits: most desktop browsers handle 16384px per side,
+      // but mobile Safari caps total area around 16 megapixels and Firefox
+      // around 11k per side. We hard-cap at 4000 to stay safely inside everything.
+      const SAFE_MAX = 4000;
+      const effectiveMaxDim = Math.min(maxDim, SAFE_MAX);
+
+      const img = await loadImageElement(file);
+
+      // Defensive: some browsers return a "loaded" image with 0 dimensions
+      // (CMYK PNGs, broken ICC profiles, decoder bugs)
+      if (!img.naturalWidth || !img.naturalHeight) {
+        throw new Error("Image loaded but has zero dimensions. The file may use an unsupported color profile (CMYK, embedded ICC) or be corrupt.");
+      }
+
+      const original = { width: img.naturalWidth, height: img.naturalHeight };
+      const needsResize = original.width > effectiveMaxDim || original.height > effectiveMaxDim;
+
+      // Fast path: if the image is already within size limits AND under 2 MB,
+      // skip canvas re-encoding entirely. Saves a failure point and preserves
+      // the original quality. We already have the data URL from loadImageElement.
+      if (!needsResize && file.size < 2 * 1024 * 1024) {
+        const dataUrl = img.src; // this is the data URL from FileReader
+        return {
+          dataUrl,
+          width: original.width,
+          height: original.height,
+          originalWidth: original.width,
+          originalHeight: original.height,
+          size: estimateDataUrlSize(dataUrl)
+        };
+      }
+
+      // Resize / re-encode path
+      let { width, height } = original;
+      if (needsResize) {
+        const scale = effectiveMaxDim / Math.max(width, height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Browser refused to create a 2D canvas context.");
+
+      try {
+        ctx.drawImage(img, 0, 0, width, height);
+      } catch (drawErr) {
+        throw new Error(`Could not draw image to canvas: ${drawErr.message || drawErr.name}`);
+      }
+
+      const useJPEG = file.type !== "image/png" && file.type !== "image/gif";
+      let dataUrl;
+      try {
+        dataUrl = canvas.toDataURL(useJPEG ? "image/jpeg" : "image/png", quality);
+      } catch (encodeErr) {
+        if (useJPEG) {
+          try { dataUrl = canvas.toDataURL("image/png"); }
+          catch (pngErr) {
+            throw new Error(`Browser blocked image export. This often happens with Brave shields, Firefox strict tracking protection, or Safari anti-fingerprinting. Try a different browser or relax shields for this page. (${encodeErr.name || "SecurityError"})`);
+          }
+        } else {
+          throw new Error(`Browser blocked image export: ${encodeErr.name || "SecurityError"}. Try disabling tracking protection for this page.`);
+        }
+      }
+
+      if (!dataUrl || dataUrl === "data:,") {
+        throw new Error("Canvas export returned empty data. The image may be too large for this browser to encode.");
+      }
+
+      return {
+        dataUrl, width, height,
+        originalWidth: original.width, originalHeight: original.height,
+        size: estimateDataUrlSize(dataUrl)
+      };
+    }
+
+    function estimateDataUrlSize(dataUrl) { const idx = dataUrl.indexOf(","); if (idx === -1) return 0; return Math.round((dataUrl.length - idx - 1) * 0.75); }
+    function formatBytes(bytes) { if (bytes < 1024) return `${bytes} B`; if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`; return `${(bytes / (1024 * 1024)).toFixed(2)} MB`; }
+
+    function triggerImageUpload(platform) {
+      state.ui.imageUploadTarget = platform;
+      const inp = document.getElementById("imageUpload");
+      inp.value = ""; inp.click();
+    }
+
+    async function handleImageFile(event) {
+      const file = event.target.files?.[0];
+      const platform = state.ui.imageUploadTarget;
+      if (!file || !platform) return;
+      await ingestImageFile(file, platform);
+      event.target.value = ""; state.ui.imageUploadTarget = null;
+    }
+
+    async function ingestImageFile(file, platform) {
+      if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+        showToast(`Unsupported image type "${file.type || "unknown"}". Use JPEG, PNG, WebP, or GIF.`, "error");
+        return;
+      }
+      if (file.size > MAX_ORIGINAL_FILE_SIZE) {
+        showToast(`Image too large (${formatBytes(file.size)}, max ${formatBytes(MAX_ORIGINAL_FILE_SIZE)}).`, "error");
+        return;
+      }
+      const d = getCurrentDraft(); if (!d) return;
+      try {
+        showToast("Processing image...", "info");
+        const result = await processImage(file);
+        // Catch storage failures separately so the user gets a clear message
+        try {
+          await saveImageData(d.id, platform, result.dataUrl);
+        } catch (storageErr) {
+          if (isQuotaError(storageErr)) {
+            showToast(`Storage full. Delete an old draft, lower image quality in Settings, or export and re-import to free space.`, "error");
+            return;
+          }
+          throw storageErr;
+        }
+        d.images[platform] = { filename: file.name, size: result.size, width: result.width, height: result.height, originalWidth: result.originalWidth, originalHeight: result.originalHeight, uploadedAt: Date.now() };
+        try {
+          await persistDraft(d);
+        } catch (storageErr) {
+          if (isQuotaError(storageErr)) {
+            // Roll back the image we just saved
+            await deleteImageData(d.id, platform);
+            d.images[platform] = null;
+            showToast(`Storage full. Delete an old draft, lower image quality in Settings, or export and re-import to free space.`, "error");
+            return;
+          }
+          throw storageErr;
+        }
+        logEntry(`Image attached to ${platform}`, file.name);
+        renderOutput(); renderChecklist(); renderTabs();
+        showToast(`Image attached to ${platform} (${formatBytes(result.size)}).`, "success");
+      } catch (err) {
+        console.error("Image processing failed:", err);
+        showToast(`Image processing failed: ${err.message || err.name || "Unknown error"}`, "error");
+      }
+    }
+
+    function isQuotaError(err) {
+      if (!err) return false;
+      const name = err.name || "";
+      const msg = (err.message || "").toLowerCase();
+      return name === "QuotaExceededError"
+          || name === "NS_ERROR_DOM_QUOTA_REACHED"
+          || msg.includes("quota")
+          || msg.includes("exceeded")
+          || msg.includes("storage");
+    }
+
+    async function handleApplyImageToAll(sourcePlatform) {
+      const d = getCurrentDraft();
+      if (!d || !d.images[sourcePlatform]) return;
+      const dataUrl = await loadImageData(d.id, sourcePlatform);
+      if (!dataUrl) return;
+      let count = 0;
+      for (const p of PLATFORMS) {
+        if (p === sourcePlatform) continue;
+        await saveImageData(d.id, p, dataUrl);
+        d.images[p] = { ...d.images[sourcePlatform] }; count++;
+      }
+      await persistDraft(d);
+      logEntry(`Applied ${sourcePlatform} image to all`);
+      renderOutput(); renderChecklist(); renderTabs();
+      showToast(`Image applied to ${count} other platform(s).`, "success");
+    }
+
+    async function handleDeleteImage(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.images[platform]) return;
+      await deleteImageData(d.id, platform);
+      d.images[platform] = null;
+      await persistDraft(d);
+      logEntry(`Removed image from ${platform}`);
+      renderOutput(); renderChecklist(); renderTabs();
+      showToast("Image removed.", "info");
+    }
+
+    function handleDragOver(e) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add("drag-active"); }
+    function handleDragLeave(e) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("drag-active"); }
+    async function handleDrop(e, platform) {
+      e.preventDefault(); e.stopPropagation();
+      e.currentTarget.classList.remove("drag-active");
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      await ingestImageFile(file, platform);
+    }
+
+    // ============================================================
+    // GENERATE / REFINE / REGENERATE
+    // ============================================================
+    async function handleNewDraft() {
+      const d = newDraft();
+      state.drafts[d.id] = d; state.currentDraftId = d.id;
+      await persistDraft(d); await persistMeta();
+      hydrateInputsFromDraft(); renderAll();
+      showToast("New draft created.", "success");
+    }
+
+    async function handleDeleteDraft() {
+      const d = getCurrentDraft(); if (!d) return;
+      // Spell out what will be lost so the click isn't blind
+      const imageCount = countImages(d);
+      const versionCount = Array.isArray(d.versions) ? d.versions.length : 0;
+      const losses = [];
+      if (versionCount > 0) losses.push(`${versionCount} saved version${versionCount === 1 ? "" : "s"}`);
+      if (imageCount > 0) losses.push(`${imageCount} attached image${imageCount === 1 ? "" : "s"}`);
+      const lossText = losses.length > 0 ? `\n\nThis also deletes: ${losses.join(", ")}.` : "";
+      if (!confirm(`Delete "${d.title}"?${lossText}\n\nThis cannot be undone.`)) return;
+      await deleteAllImagesForDraft(d.id);
+      await storage.delete(`bfs:drafts:${d.id}`);
+      delete state.drafts[d.id];
+      const remaining = Object.keys(state.drafts);
+      if (remaining.length === 0) {
+        const fresh = newDraft();
+        state.drafts[fresh.id] = fresh; state.currentDraftId = fresh.id;
+        await persistDraft(fresh);
+      } else { state.currentDraftId = remaining[0]; }
+      await persistMeta();
+      hydrateInputsFromDraft(); renderAll();
+      showToast("Draft deleted.", "info");
+    }
+
+    async function handleSelectDraft(id) {
+      if (!state.drafts[id]) return;
+      state.currentDraftId = id;
+      await persistMeta();
+      hydrateInputsFromDraft(); renderAll();
+      if (window.innerWidth <= 900) {
+        state.ui.sidebarOpen = false;
+        document.getElementById("sidebar").classList.remove("open");
+      }
+    }
+
+    async function handleGenerate() {
+      if (state.ui.isGenerating) return;
+      const d = getCurrentDraft(); if (!d) return;
+      markDirty();
+      const topic = d.topic || "Basilic Fly Studio content update";
+      const tone = d.tone, length = d.length || "standard";
+      const brandHashtag = state.settings.brandHashtag;
+      setGenerating(true); setStatus("Generating...");
+      try {
+        const outputs = await generateAllContent({ topic, tone, length, brandHashtag });
+        d.outputs = normalizeOutputs(outputs, brandHashtag);
+        pushVersion(d, "Generated", `Topic: ${topic.slice(0, 80)} · ${length}`);
+        await persistDraft(d);
+        setStatus("Draft Created");
+        logEntry("Content generated", `Topic: ${topic.slice(0, 80)} · ${length}`);
+        renderAll();
+        showToast("Content generated.", "success");
+      } catch (err) {
+        showToast("Generation failed: " + err.message, "error");
+        setStatus(d.outputs ? "Draft Created" : "Ready");
+      } finally { setGenerating(false); }
+    }
+
+    async function handleRefine() {
+      if (state.ui.isRefining) return;
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) { showToast("Generate content first.", "info"); return; }
+      const feedback = (document.getElementById("feedbackInput").value || "").trim();
+      if (!feedback) { showToast("Add a refinement note first.", "info"); return; }
+      setRefining(true); setStatus("Applying refinement...");
+      const previousOutputs = JSON.parse(JSON.stringify(d.outputs));
+      try {
+        const outputs = await generateAllContent({
+          topic: d.topic, tone: d.tone, length: d.length || "standard",
+          brandHashtag: state.settings.brandHashtag,
+          feedback, existing: d.outputs
+        });
+        d.outputs = normalizeOutputs(outputs, state.settings.brandHashtag);
+        pushVersion(d, "Refined", feedback);
+        d.pendingCompare = { previousOutputs, action: "Refined", note: feedback };
+        await persistDraft(d);
+        setStatus("Changes Requested");
+        logEntry("Refinement applied", feedback);
+        document.getElementById("feedbackInput").value = "";
+        renderAll();
+        showToast("Refinement applied — review the comparison panel.", "success");
+      } catch (err) {
+        showToast("Refinement failed: " + err.message, "error");
+        setStatus("Draft Created");
+      } finally { setRefining(false); }
+    }
+
+    async function handleRegeneratePlatform(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) return;
+      const btn = document.getElementById(`regen-${platform}`);
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>Regenerating`; }
+      const previousOutputs = JSON.parse(JSON.stringify(d.outputs));
+      try {
+        const partial = await regeneratePlatformContent({
+          platform, topic: d.topic, tone: d.tone, length: d.length || "standard",
+          brandHashtag: state.settings.brandHashtag,
+          hashtags: d.outputs.hashtags, current: d.outputs
+        });
+        d.outputs = { ...d.outputs, ...partial };
+        pushVersion(d, `Regenerated ${platform}`, "");
+        d.pendingCompare = { previousOutputs, action: `Regenerated ${platform}`, note: "", focusPlatform: platform };
+        await persistDraft(d);
+        logEntry(`Regenerated ${platform}`);
+        renderAll();
+        showToast(`${platform} regenerated — review the comparison panel.`, "success");
+      } catch (err) { showToast(`Regenerate failed: ${err.message}`, "error"); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = "Regenerate this platform"; } }
+    }
+
+    // Quick action: regenerate one platform with explicit "longer" feedback
+    async function handleExpandPlatform(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) return;
+      const btn = document.getElementById(`expand-${platform}`);
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>Expanding`; }
+      const previousOutputs = JSON.parse(JSON.stringify(d.outputs));
+      try {
+        // Use "extended" length for this single platform regen
+        const partial = await regeneratePlatformContent({
+          platform, topic: d.topic, tone: d.tone, length: "extended",
+          brandHashtag: state.settings.brandHashtag,
+          hashtags: d.outputs.hashtags, current: d.outputs
+        });
+        d.outputs = { ...d.outputs, ...partial };
+        pushVersion(d, `Expanded ${platform}`, "Made longer");
+        d.pendingCompare = { previousOutputs, action: `Expanded ${platform}`, note: "Made longer", focusPlatform: platform };
+        await persistDraft(d);
+        logEntry(`Expanded ${platform} to longer version`);
+        renderAll();
+        showToast(`${platform} expanded — review the comparison panel.`, "success");
+      } catch (err) { showToast(`Expand failed: ${err.message}`, "error"); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = "Make this longer"; } }
+    }
+
+    // Mirror of handleExpandPlatform but for tightening a caption.
+    // Forces the length to "standard" and adds a refinement note so the model
+    // genuinely shortens (not just regenerates at the same target length).
+    async function handleShortenPlatform(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) return;
+      const btn = document.getElementById(`shorten-${platform}`);
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>Shortening`; }
+      const previousOutputs = JSON.parse(JSON.stringify(d.outputs));
+      try {
+        // Trick: we generate the whole content set at "standard" length with a
+        // refinement note targeting just this platform, then keep only that field.
+        // This reuses the existing prompt that handles refinement well.
+        const all = await generateAllContent({
+          topic: d.topic, tone: d.tone, length: "standard",
+          brandHashtag: state.settings.brandHashtag,
+          feedback: `Make ONLY the ${platform} field shorter and tighter. Cut about a third of the length while keeping the core message. Leave all other fields unchanged.`,
+          existing: d.outputs
+        });
+        // Apply only the targeted platform's update to avoid disturbing other platforms
+        const partial = {};
+        if (platform === "blog") {
+          partial.blogTitle = all.blogTitle || d.outputs.blogTitle;
+          partial.blog = all.blog || d.outputs.blog;
+        } else {
+          partial[platform] = all[platform] || d.outputs[platform];
+        }
+        d.outputs = { ...d.outputs, ...partial };
+        pushVersion(d, `Shortened ${platform}`, "Made shorter");
+        d.pendingCompare = { previousOutputs, action: `Shortened ${platform}`, note: "Made shorter", focusPlatform: platform };
+        await persistDraft(d);
+        logEntry(`Shortened ${platform}`);
+        renderAll();
+        showToast(`${platform} shortened — review the comparison panel.`, "success");
+      } catch (err) { showToast(`Shorten failed: ${err.message}`, "error"); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = "Make this shorter"; } }
+    }
+
+    function prepareApproval() {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) { showToast("Generate content first.", "info"); return; }
+      // Just navigate to the approval tab — actual "sent" status is set when
+      // the user clicks Copy & Open Google Chat (or Copy only) on that tab.
+      setStatus("Ready for Approval");
+      setTab("approval");
+      showToast("Approval message ready. Click Copy & Open Google Chat to send.", "info");
+    }
+
+    function addManualLogEntry() {
+      const note = prompt("Add a note to the approval log:");
+      if (!note) return;
+      logEntry("Note", note);
+    }
+
+    // ============================================================
+    // RENDERING
+    // ============================================================
+    function renderAll() {
+      renderTabs(); renderDraftsList(); renderOutput();
+      renderChecklist(); renderStatuses(); renderLog(); renderSchedule();
+      renderVersionBar();
+      const d = getCurrentDraft();
+      setStatus(d ? d.status : "Ready", false);
+    }
+
+    function renderVersionBar() {
+      const bar = document.getElementById("versionBar");
+      const d = getCurrentDraft();
+      if (!d || !d.outputs || !Array.isArray(d.versions) || d.versions.length === 0) {
+        bar.className = "version-bar empty";
+        bar.innerHTML = "";
+        return;
+      }
+      bar.className = "version-bar";
+      const idx = d.currentVersionIndex;
+      const total = d.versions.length;
+      const current = d.versions[idx];
+      const undoOk = canUndo(d), redoOk = canRedo(d);
+      bar.innerHTML = `
+        <span class="version-bar-label">Version</span>
+        <span class="version-bar-current">${idx + 1} of ${total}</span>
+        <span class="version-bar-label">· ${escapeHtml(current?.action || "")}</span>
+        ${current?.note ? `<span class="version-bar-label" title="${escapeHtml(current.note)}">— ${escapeHtml(truncate(current.note, 40))}</span>` : ""}
+        <span class="version-bar-spacer"></span>
+        <button class="version-btn" onclick="handleUndo()" ${undoOk ? "" : "disabled"} title="Undo (go to previous version)">↶ Undo</button>
+        <button class="version-btn" onclick="handleRedo()" ${redoOk ? "" : "disabled"} title="Redo (go to next version)">↷ Redo</button>
+        <button class="version-btn" onclick="openHistory()" title="View full version history">⌚ History</button>
+      `;
+    }
+
+    function truncate(s, n) {
+      if (!s) return "";
+      return s.length > n ? s.slice(0, n - 1) + "…" : s;
+    }
+
+    // Build the side-by-side compare panel showing previousOutputs vs current outputs.
+    // Picks the most relevant fields for the active tab so the user sees what matters.
+    function renderComparePanel(draft, tab) {
+      const pc = draft.pendingCompare;
+      if (!pc) return "";
+      const prev = pc.previousOutputs;
+      const curr = draft.outputs;
+
+      // Decide which fields to compare based on the active tab
+      let fields;
+      if (tab === "blog") fields = [["blogTitle", "Title"], ["blog", "Blog body"]];
+      else if (["linkedin", "instagram", "facebook"].includes(tab)) fields = [[tab, PLATFORM_LABELS[tab]]];
+      else if (tab === "short") fields = [["x", "X / Twitter"], ["threads", "Threads"]];
+      else fields = [["hashtags", "Hashtags"]];
+
+      // If a focusPlatform was set (single-platform regen), only show that one
+      if (pc.focusPlatform) {
+        const fp = pc.focusPlatform;
+        fields = [[fp, PLATFORM_LABELS[fp] || fp]];
+      }
+
+      const rows = fields.map(([key, label]) => {
+        const oldText = (prev?.[key] || "").trim();
+        const newText = (curr?.[key] || "").trim();
+        const changed = oldText !== newText;
+        return `
+          <div style="margin-bottom: 14px;">
+            <div style="font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+              ${escapeHtml(label)}
+              ${changed ? '<span class="compare-changed-tag">Changed</span>' : '<span class="compare-changed-tag" style="background:#1e293b;color:#64748b;">Unchanged</span>'}
+            </div>
+            <div class="compare-grid">
+              <div class="compare-side old">
+                <div class="compare-side-label">Before</div>
+                <div class="compare-side-text">${oldText ? escapeHtml(oldText) : '<span class="compare-unchanged">(empty)</span>'}</div>
+              </div>
+              <div class="compare-side new">
+                <div class="compare-side-label">After</div>
+                <div class="compare-side-text">${newText ? escapeHtml(newText) : '<span class="compare-unchanged">(empty)</span>'}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="compare-panel">
+          <div class="compare-header">
+            <div class="compare-title">⇄ ${escapeHtml(pc.action)}${pc.note ? ` — "${escapeHtml(truncate(pc.note, 60))}"` : ""}</div>
+            <div class="compare-actions">
+              <button class="compare-btn keep" onclick="handleKeepNew()">✓ Keep new</button>
+              <button class="compare-btn revert" onclick="handleRevertChange()">↶ Revert to before</button>
+            </div>
+          </div>
+          ${rows}
+        </div>
+      `;
+    }
+
+    // ============================================================
+    // VERSION HANDLERS
+    // ============================================================
+    async function handleUndo() {
+      const d = getCurrentDraft();
+      if (!canUndo(d)) return;
+      jumpToVersion(d, d.currentVersionIndex - 1);
+      await persistDraft(d);
+      logEntry(`Undo to version ${d.currentVersionIndex + 1}`);
+      renderAll();
+      showToast(`Reverted to version ${d.currentVersionIndex + 1} of ${d.versions.length}.`, "info");
+    }
+
+    async function handleRedo() {
+      const d = getCurrentDraft();
+      if (!canRedo(d)) return;
+      jumpToVersion(d, d.currentVersionIndex + 1);
+      await persistDraft(d);
+      logEntry(`Redo to version ${d.currentVersionIndex + 1}`);
+      renderAll();
+      showToast(`Advanced to version ${d.currentVersionIndex + 1} of ${d.versions.length}.`, "info");
+    }
+
+    async function handleKeepNew() {
+      const d = getCurrentDraft();
+      if (!d || !d.pendingCompare) return;
+      d.pendingCompare = null;
+      await persistDraft(d);
+      renderAll();
+      showToast("Kept new version.", "success");
+    }
+
+    async function handleRevertChange() {
+      const d = getCurrentDraft();
+      if (!d || !d.pendingCompare) return;
+      // Restore the previous outputs and pop the version we just pushed
+      const prevOutputs = d.pendingCompare.previousOutputs;
+      d.outputs = JSON.parse(JSON.stringify(prevOutputs));
+      // Pop the version that was added by the action being reverted
+      if (Array.isArray(d.versions) && d.versions.length > 0) {
+        d.versions.pop();
+        d.currentVersionIndex = d.versions.length - 1;
+      }
+      d.pendingCompare = null;
+      await persistDraft(d);
+      logEntry("Reverted unsaved change");
+      renderAll();
+      showToast("Reverted to previous version.", "info");
+    }
+
+    async function handleRestoreVersion(index) {
+      const d = getCurrentDraft();
+      if (!d) return;
+      if (index === d.currentVersionIndex) { closeHistory(); return; }
+      if (!confirm(`Restore version ${index + 1}? This becomes the current version (you can undo afterward).`)) return;
+      // Push current state as a new version first so it's not lost
+      pushVersion(d, "Saved before restore", `(was about to restore v${index + 1})`);
+      // Then jump to the requested historical version's outputs
+      d.outputs = JSON.parse(JSON.stringify(d.versions[index].outputs));
+      pushVersion(d, "Restored", `From v${index + 1}: ${d.versions[index].action}`);
+      d.pendingCompare = null;
+      await persistDraft(d);
+      logEntry(`Restored from v${index + 1}`, d.versions[index].action);
+      closeHistory();
+      renderAll();
+      showToast(`Restored from version ${index + 1}.`, "success");
+    }
+
+    function openHistory() {
+      const d = getCurrentDraft();
+      if (!d) return;
+      const modal = document.getElementById("historyModal");
+      modal.classList.remove("hidden");
+      renderHistoryModal();
+    }
+
+    function closeHistory() {
+      document.getElementById("historyModal").classList.add("hidden");
+    }
+
+    function onHistoryBackdrop(e) {
+      if (e.target.id === "historyModal") closeHistory();
+    }
+
+    function renderHistoryModal() {
+      const list = document.getElementById("historyList");
+      const d = getCurrentDraft();
+      if (!d || !Array.isArray(d.versions) || d.versions.length === 0) {
+        list.innerHTML = `<div class="empty-state">No versions yet. Generate or refine content to start building history.</div>`;
+        return;
+      }
+      // Newest first
+      const sorted = d.versions.map((v, i) => ({ v, i })).reverse();
+      list.innerHTML = sorted.map(({ v, i }) => {
+        const isCurrent = i === d.currentVersionIndex;
+        const noteHtml = v.note ? `<div class="history-entry-note" title="${escapeHtml(v.note)}">${escapeHtml(truncate(v.note, 90))}</div>` : "";
+        const btn = isCurrent
+          ? `<button class="history-entry-btn current-tag" disabled>Current</button>`
+          : `<button class="history-entry-btn" onclick="handleRestoreVersion(${i})">Restore</button>`;
+        return `
+          <div class="history-entry ${isCurrent ? "current" : ""}">
+            <div class="history-entry-info">
+              <div class="history-entry-action">v${i + 1} · ${escapeHtml(v.action)}</div>
+              ${noteHtml}
+              <div class="history-entry-time">${formatDateTime(v.ts)}</div>
+            </div>
+            <div class="history-entry-actions">${btn}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTabs() {
+      const bar = document.getElementById("tabsBar");
+      const d = getCurrentDraft();
+      bar.innerHTML = TABS.map(t => {
+        const active = t.id === state.ui.currentTab ? "active" : "";
+        let hasImage = false;
+        if (d && d.images) {
+          if (t.id === "short") hasImage = !!(d.images.x || d.images.threads);
+          else if (t.id !== "approval") hasImage = !!d.images[t.id];
+        }
+        return `<button class="tab ${active}" data-tab="${t.id}" onclick="setTab('${t.id}')">${escapeHtml(t.label)}${hasImage ? `<span class="tab-pin"></span>` : ""}</button>`;
+      }).join("");
+    }
+
+    function renderDraftsList() {
+      const list = document.getElementById("draftsList");
+      const q = (document.getElementById("draftSearch")?.value || "").toLowerCase();
+      const drafts = Object.values(state.drafts)
+        .filter(d => !q || d.title.toLowerCase().includes(q) || (d.topic || "").toLowerCase().includes(q))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (drafts.length === 0) { list.innerHTML = `<div class="draft-item empty">No drafts match.</div>`; return; }
+      list.innerHTML = drafts.map(d => {
+        const active = d.id === state.currentDraftId ? "active" : "";
+        const imageCount = countImages(d);
+        const pin = imageCount > 0 ? `<span class="draft-image-pin">📎 ${imageCount}</span>` : "";
+        return `<div class="draft-item ${active}" onclick="handleSelectDraft('${d.id}')">
+          <div class="draft-item-title">${escapeHtml(d.title || "Untitled")} ${pin}</div>
+          <div class="draft-item-meta">
+            <span class="draft-item-status">${escapeHtml(d.status)}</span>
+            <span>${formatRelative(d.updatedAt)}</span>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function countImages(d) { if (!d || !d.images) return 0; return PLATFORMS.filter(p => !!d.images[p]).length; }
+
+    function hydrateInputsFromDraft() {
+      const d = getCurrentDraft(); if (!d) return;
+      document.getElementById("topicInput").value = d.topic || "";
+      document.getElementById("toneInput").value = d.tone || "Professional + Energetic";
+      document.getElementById("lengthInput").value = d.length || "standard";
+      state.ui.currentTab = "blog";
+    }
+
+    async function renderOutput() {
+      const area = document.getElementById("outputArea");
+      const d = getCurrentDraft();
+      const o = d?.outputs;
+      const tab = state.ui.currentTab;
+
+      // Compare panel: shown above all output content when pendingCompare is set
+      let comparePanel = "";
+      if (d?.pendingCompare && o) {
+        comparePanel = renderComparePanel(d, tab);
+      }
+
+      if (tab === "approval") {
+        if (!o) { area.innerHTML = comparePanel + `<div class="empty-state">Generate content first.</div>`; return; }
+        // Auto-send only available when (a) URL is configured AND (b) we're not in a Claude artifact
+        const hasWebhook = !!(state.settings.gchatWebhookUrl || "").trim();
+        const inArtifact = isLikelyArtifact();
+        const autoSendAvailable = hasWebhook && !inArtifact;
+        const hasSpaceUrl = !!(state.settings.chatSpaceUrl || "").trim();
+
+        let primaryBtn, secondaryBtns = "", helpText;
+        if (autoSendAvailable) {
+          primaryBtn = `<button class="publish-btn primary" id="sendChatWebhookBtn" onclick="sendApprovalViaChatWebhook()">⚡ Send to Google Chat (auto)</button>`;
+          secondaryBtns = `<button class="publish-btn" onclick="sendApprovalToGoogleChat()">Or copy &amp; open Chat manually</button>`;
+          helpText = `Sends directly to your Chat space — no copy-paste needed.`;
+        } else {
+          primaryBtn = `<button class="publish-btn primary" onclick="sendApprovalToGoogleChat()">📋 Copy &amp; Open ${hasSpaceUrl ? "BFS Approvals Space" : "Google Chat"}</button>`;
+          if (inArtifact && hasWebhook) {
+            helpText = `Auto-send isn't available inside Claude Artifact — use this manual flow. (Auto-send works when this HTML is hosted on a real URL.)`;
+          } else if (hasSpaceUrl) {
+            helpText = `Copies the message and opens your BFS Approvals Chat space in a new tab. Paste and send.`;
+          } else {
+            helpText = `Copies the message and opens Google Chat. Paste into your conversation with ${escapeHtml(state.settings.approverName)} and send. Tip: set a Chat Space URL in Settings to land directly in the right space.`;
+          }
+        }
+
+        area.innerHTML = comparePanel + `
+          <p class="card-title">G-Chat / Approval Message</p>
+          <div class="approval-box">${escapeHtml(buildApprovalMessage())}</div>
+          <div class="publish-section">
+            <div class="publish-section-title">Send to ${escapeHtml(state.settings.approverName)}</div>
+            <div class="publish-row">
+              ${primaryBtn}
+              ${secondaryBtns}
+              <button class="publish-btn" onclick="copyText(buildApprovalMessage())">Copy only</button>
+            </div>
+            <p class="small-text">${helpText}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const platformsForTab = tab === "short" ? ["x", "threads"] : [tab];
+      let html = comparePanel;
+      for (const p of platformsForTab) html += await renderImageSection(p);
+
+      if (!o) {
+        html += `<div class="empty-state">No content yet. Click <strong>Generate Content</strong>.</div>`;
+      } else if (tab === "blog") {
+        const wc = wordCount(o.blog);
+        html += `<h2>${escapeHtml(o.blogTitle || "Untitled")}</h2><p class="content-text">${escapeHtml(o.blog || "")}</p>
+          <p class="small-text">${wc} words</p>${platformActions("blog")}${renderPublishSection("blog")}`;
+      } else if (["linkedin", "instagram", "facebook"].includes(tab)) {
+        const wc = wordCount(o[tab]);
+        html += `<p class="content-text">${escapeHtml(o[tab] || "")}</p>
+          <p class="small-text">${wc} words</p>${platformActions(tab)}${renderPublishSection(tab)}`;
+      } else if (tab === "short") {
+        const xLen = (o.x || "").length, tLen = (o.threads || "").length;
+        html += `<p class="card-title">X / Twitter</p><p class="content-text">${escapeHtml(o.x || "")}</p>
+          <p class="${charCountClass(xLen, LIMITS.x)}">Characters: ${xLen} / ${LIMITS.x}</p>
+          ${platformActions("x")}${renderPublishSection("x")}<br />
+          <p class="card-title">Threads</p><p class="content-text">${escapeHtml(o.threads || "")}</p>
+          <p class="${charCountClass(tLen, LIMITS.threads)}">Characters: ${tLen} / ${LIMITS.threads}</p>
+          ${platformActions("threads")}${renderPublishSection("threads")}`;
+      }
+
+      area.innerHTML = html;
+      for (const p of platformsForTab) {
+        const dz = document.getElementById(`dropzone-${p}`);
+        if (dz) {
+          dz.addEventListener("dragover", handleDragOver);
+          dz.addEventListener("dragleave", handleDragLeave);
+          dz.addEventListener("drop", (e) => handleDrop(e, p));
+        }
+      }
+    }
+
+    function wordCount(text) {
+      if (!text) return 0;
+      // Exclude hashtag tokens so the count reflects the caption body, not the tag block
+      return text.trim().split(/\s+/).filter(w => w && !w.startsWith("#")).length;
+    }
+
+    function platformActions(platform) {
+      // For long-form content (blog/linkedin/instagram/facebook), show regenerate, make-longer, and make-shorter
+      const isLongForm = ["blog", "linkedin", "instagram", "facebook"].includes(platform);
+      let html = `<div class="platform-actions"><button class="platform-btn" id="regen-${platform}" onclick="handleRegeneratePlatform('${platform}')">Regenerate this platform</button>`;
+      if (isLongForm) {
+        html += `<button class="platform-btn" id="expand-${platform}" onclick="handleExpandPlatform('${platform}')">Make this longer</button>`;
+        html += `<button class="platform-btn" id="shorten-${platform}" onclick="handleShortenPlatform('${platform}')">Make this shorter</button>`;
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function renderPublishSection(platform) {
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) return "";
+      const hasImage = !!d.images[platform];
+      let buttons = [];
+
+      if (platform === "blog") {
+        buttons.push(`<button class="publish-btn" onclick="copyText(getCurrentOutputText())">Copy blog text</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('blog')">Download image</button>`);
+      } else if (platform === "linkedin") {
+        buttons.push(`<button class="publish-btn primary" onclick="shareToLinkedIn(getOutputForPlatform('linkedin'))">Share to LinkedIn</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('linkedin')">Download image</button>`);
+      } else if (platform === "instagram") {
+        buttons.push(`<button class="publish-btn primary" onclick="shareToInstagram(getOutputForPlatform('instagram'))">Open Instagram</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('instagram')">Download image</button>`);
+      } else if (platform === "facebook") {
+        buttons.push(`<button class="publish-btn primary" onclick="shareToFacebook(getOutputForPlatform('facebook'))">Share to Facebook</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('facebook')">Download image</button>`);
+      } else if (platform === "x") {
+        const apiOk = state.connections.x.connected && backendUrl();
+        if (apiOk) buttons.push(`<button class="publish-btn primary" id="publish-x-api" onclick="publishToX()">Post to X via API</button>`);
+        buttons.push(`<button class="publish-btn ${apiOk ? "" : "primary"}" onclick="shareToX(getOutputForPlatform('x'))">Open X composer</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('x')">Download image</button>`);
+      } else if (platform === "threads") {
+        buttons.push(`<button class="publish-btn primary" onclick="shareToThreads(getOutputForPlatform('threads'))">Open Threads composer</button>`);
+        if (hasImage) buttons.push(`<button class="publish-btn" onclick="downloadImage('threads')">Download image</button>`);
+      }
+
+      return `<div class="publish-section"><div class="publish-section-title">Publish</div><div class="publish-row">${buttons.join("")}</div></div>`;
+    }
+
+    function getOutputForPlatform(platform) {
+      const d = getCurrentDraft();
+      return d?.outputs?.[platform] || "";
+    }
+
+    async function renderImageSection(platform) {
+      const d = getCurrentDraft(); if (!d) return "";
+      const meta = d.images[platform];
+      const platformLabel = PLATFORM_LABELS[platform] || platform;
+      if (!meta) {
+        return `<div class="image-section">
+          <div class="image-section-title">${escapeHtml(platformLabel)} Image</div>
+          <div class="dropzone" id="dropzone-${platform}" onclick="triggerImageUpload('${platform}')">
+            <div class="dropzone-icon">⬆</div>
+            <div class="dropzone-text">Drop an image here, or click to upload</div>
+            <div class="dropzone-hint">JPEG, PNG, WebP, or GIF</div>
+          </div>
+        </div>`;
+      }
+      const dataUrl = await loadImageData(d.id, platform);
+      return `<div class="image-section">
+        <div class="image-section-title">${escapeHtml(platformLabel)} Image</div>
+        <div class="image-preview-wrap">
+          <img class="image-preview" src="${dataUrl || ""}" alt="${escapeHtml(meta.filename || "")}" />
+          <div class="image-meta">
+            <span class="image-meta-name">${escapeHtml(meta.filename || "image")}</span>
+            <span>${meta.width}×${meta.height}px · ${formatBytes(meta.size)}</span>
+          </div>
+          <div class="image-controls">
+            <button onclick="triggerImageUpload('${platform}')">Replace</button>
+            <button onclick="handleApplyImageToAll('${platform}')">Apply to all</button>
+            <button class="danger" onclick="handleDeleteImage('${platform}')">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function charCountClass(current, limit) {
+      if (current > limit) return "small-text over";
+      if (current > limit * 0.9) return "small-text warn";
+      return "small-text";
+    }
+
+    function buildApprovalMessage() {
+      const d = getCurrentDraft();
+      const o = d?.outputs || {};
+      const imgCount = countImages(d || {});
+      const imgLine = imgCount > 0 ? `\nImages attached: ${imgCount} (${PLATFORMS.filter(p => d.images[p]).join(", ")})` : "";
+      return `Hello ${state.settings.approverName},\n\nPlease find the final content set prepared for review and approval.\n\nContent: ${d?.topic || "—"}\nPrimary format: Website Blog\nSupporting platforms: LinkedIn, Instagram, Facebook, X, and Threads\nTone: ${d?.tone || "—"}\nLength: ${d?.length || "standard"}\nHashtags: ${o.hashtags || ""}${imgLine}\n\nKindly review and confirm if we can proceed with scheduling/posting.`;
+    }
+
+    function renderChecklist() {
+      const list = document.getElementById("qualityChecklist");
+      const d = getCurrentDraft();
+      const o = d?.outputs;
+      if (!o) { list.innerHTML = `<div class="empty-state" style="padding: 16px 0;">Generate content to run checks.</div>`; return; }
+      const brand = state.settings.brandHashtag;
+      const tagCount = (o.hashtags || "").trim().split(/\s+/).filter(t => t.startsWith("#")).length;
+      const xLen = (o.x || "").length, tLen = (o.threads || "").length;
+      const imgCount = countImages(d);
+      const blogWords = wordCount(o.blog);
+      const length = d.length || "standard";
+      const blogMin = length === "extended" ? 600 : 400;
+      const captionsHaveTags = ["linkedin", "instagram", "facebook"].every(p => {
+        const text = o[p] || "";
+        return text.includes(brand) && (text.match(/#\w+/g) || []).length === 5;
+      });
+      const checks = [
+        { label: `Blog reaches ${blogMin}+ words (${blogWords})`, pass: blogWords >= blogMin },
+        { label: "LinkedIn caption present", pass: !!(o.linkedin && wordCount(o.linkedin) >= 30) },
+        { label: "Instagram caption present", pass: !!(o.instagram && wordCount(o.instagram) >= 30) },
+        { label: "Facebook caption present", pass: !!(o.facebook && wordCount(o.facebook) >= 30) },
+        { label: "All 5 hashtags appended to LI/IG/FB", pass: captionsHaveTags },
+        { label: `X within ${LIMITS.x} characters`, pass: xLen > 0 && xLen <= LIMITS.x },
+        { label: `Threads within ${LIMITS.threads} characters`, pass: tLen > 0 && tLen <= LIMITS.threads },
+        { label: "Exactly 5 hashtags", pass: tagCount === 5 },
+        { label: `${brand} included`, pass: (o.hashtags || "").includes(brand) },
+        { label: `Images attached (${imgCount}/6)`, pass: imgCount >= 1 }
+      ];
+      list.innerHTML = checks.map(c => `<div class="check-item"><span class="check-mark${c.pass ? "" : " fail"}">${c.pass ? "✓" : "✗"}</span>${escapeHtml(c.label)}</div>`).join("");
+    }
+
+    function renderStatuses() {
+      const list = document.getElementById("statusList");
+      const d = getCurrentDraft();
+      const cur = d?.status || "Ready";
+      list.innerHTML = STATUSES.map(s => {
+        const sel = s === cur ? "selected" : "";
+        return `<button class="status-btn ${sel}" onclick="setStatus('${escapeAttr(s)}')">${escapeHtml(s)}</button>`;
+      }).join("");
+    }
+
+    function renderLog() {
+      const area = document.getElementById("logArea");
+      const d = getCurrentDraft();
+      if (!d || !d.log || d.log.length === 0) { area.innerHTML = `<div class="empty-state" style="padding: 16px 0;">No activity yet.</div>`; return; }
+      const sorted = [...d.log].sort((a, b) => b.ts - a.ts);
+      area.innerHTML = `<div class="log-list">` + sorted.map(e => `<div class="log-entry"><div class="log-entry-header"><span class="log-entry-action">${escapeHtml(e.action)}</span><span class="log-entry-time">${formatDateTime(e.ts)}</span></div>${e.note ? `<div class="log-entry-note">${escapeHtml(e.note)}</div>` : ""}</div>`).join("") + `</div>`;
+    }
+
+    function renderSchedule() {
+      const area = document.getElementById("scheduleArea");
+      const d = getCurrentDraft();
+      if (!d || !d.outputs) { area.innerHTML = `<div class="empty-state" style="padding: 16px 0;">Generate content to schedule posts.</div>`; return; }
+      area.innerHTML = PLATFORMS.map(p => {
+        const s = d.schedule[p] || {};
+        const dt = s.scheduledFor || "";
+        const posted = s.posted ? "posted" : "";
+        const btnLabel = s.posted ? "✓ Posted" : "Mark posted";
+        const hasImg = !!d.images[p];
+        const imgIndicator = hasImg ? " 📎" : "";
+        return `<div class="schedule-row">
+          <div class="schedule-platform">${PLATFORM_LABELS[p]}${imgIndicator}</div>
+          <input type="datetime-local" value="${escapeAttr(dt)}" onchange="updateSchedule('${p}', this.value)" />
+          <button class="schedule-mark ${posted}" onclick="togglePosted('${p}')">${btnLabel}</button>
+        </div>`;
+      }).join("");
+    }
+
+    async function setTab(tabName) {
+      // Preserve scroll position so long-form blog reading isn't lost when peeking at other tabs
+      const scrollY = window.scrollY;
+      state.ui.currentTab = tabName;
+      renderTabs();
+      await renderOutput();
+      // Restore on the next frame after layout settles
+      requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "instant" }));
+    }
+
+    async function setStatus(status, log = true) {
+      const d = getCurrentDraft();
+      if (!d) { document.getElementById("statusBadge").textContent = status; return; }
+      const previous = d.status;
+      d.status = status;
+      document.getElementById("statusBadge").textContent = status;
+      renderStatuses(); renderDraftsList();
+      // Only log meaningful workflow status changes — skip transient/working states
+      // and skip casual ones that would clutter the log on every tap.
+      const MEANINGFUL_STATUSES = ["Sent for Approval", "Approved", "Changes Requested", "Ready for Scheduling", "Scheduled / Posted"];
+      if (log && previous !== status && MEANINGFUL_STATUSES.includes(status)) {
+        d.log.push({ ts: Date.now(), action: `Status: ${status}`, note: "" });
+        renderLog();
+      }
+      await persistDraft(d);
+    }
+
+    function setFeedback(value) { document.getElementById("feedbackInput").value = value; }
+    function setGenerating(isGen) {
+      state.ui.isGenerating = isGen;
+      const btn = document.getElementById("generateBtn");
+      btn.disabled = isGen;
+      btn.innerHTML = isGen ? `<span class="spinner"></span>Generating...` : "Generate Content";
+      // Update the provider hint so user always sees which AI is being used
+      const hint = document.getElementById("providerHint");
+      if (hint) {
+        if (isLikelyArtifact()) {
+          hint.textContent = "via Claude (artifact key, free)";
+        } else {
+          const provider = state.settings.aiProvider || "claude";
+          if (provider === "gemini") {
+            hint.textContent = `via Gemini · ${state.settings.geminiModel || "gemini-2.5-flash"} (free tier)`;
+          } else {
+            hint.textContent = `via Claude · ${state.settings.model || "sonnet-4"} (paid)`;
+          }
+        }
+      }
+    }
+    function setRefining(isRef) { state.ui.isRefining = isRef; const btn = document.getElementById("refineBtn"); btn.disabled = isRef; btn.innerHTML = isRef ? `<span class="spinner"></span>Refining...` : "Apply Refinement"; }
+
+    function toggleSidebar() {
+      const el = document.getElementById("sidebar");
+      if (window.innerWidth <= 900) { el.classList.toggle("open"); state.ui.sidebarOpen = el.classList.contains("open"); }
+      else { el.classList.toggle("collapsed"); state.ui.sidebarOpen = !el.classList.contains("collapsed"); }
+    }
+
+    async function updateSchedule(platform, value) { const d = getCurrentDraft(); if (!d) return; d.schedule[platform].scheduledFor = value; await persistDraft(d); logEntry(`Scheduled ${platform}`, value || "(cleared)"); }
+    async function togglePosted(platform) { const d = getCurrentDraft(); if (!d) return; const s = d.schedule[platform]; s.posted = !s.posted; s.postedAt = s.posted ? new Date().toISOString() : null; await persistDraft(d); logEntry(`${platform} ${s.posted ? "marked posted" : "unmarked"}`); renderSchedule(); }
+
+    // ============================================================
+    // SETTINGS
+    // ============================================================
+    // Show/hide Claude vs Gemini sections based on the dropdown
+    function onProviderChange() {
+      const provider = document.getElementById("aiProviderSetting").value;
+      const claudeSection = document.getElementById("claudeProviderSection");
+      const geminiSection = document.getElementById("geminiProviderSection");
+      const geminiModelSection = document.getElementById("geminiModelSection");
+      if (claudeSection) claudeSection.style.display = provider === "claude" ? "block" : "none";
+      if (geminiSection) geminiSection.style.display = provider === "gemini" ? "block" : "none";
+      if (geminiModelSection) geminiModelSection.style.display = provider === "gemini" ? "block" : "none";
+    }
+
+    // Jump to a section heading inside the Settings modal
+    function jumpToSettingsSection(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function openSettings() {
+      document.getElementById("approverNameSetting").value = state.settings.approverName;
+      document.getElementById("brandHashtagSetting").value = state.settings.brandHashtag;
+      document.getElementById("brandVoiceSetting").value = state.settings.brandVoice;
+      document.getElementById("modelSetting").value = state.settings.model;
+      document.getElementById("imageMaxDimSetting").value = state.settings.imageMaxDim;
+      document.getElementById("imageQualitySetting").value = state.settings.imageQuality;
+      document.getElementById("backendUrlSetting").value = state.settings.backendUrl || "";
+      document.getElementById("gchatWebhookSetting").value = state.settings.gchatWebhookUrl || "";
+      document.getElementById("chatSpaceUrlSetting").value = state.settings.chatSpaceUrl || "";
+      document.getElementById("anthropicApiKeySetting").value = state.settings.anthropicApiKey || "";
+      document.getElementById("aiProviderSetting").value = state.settings.aiProvider || "claude";
+      document.getElementById("geminiApiKeySetting").value = state.settings.geminiApiKey || "";
+      document.getElementById("geminiModelSetting").value = state.settings.geminiModel || "gemini-2.5-flash";
+      // Show/hide provider-specific sections based on which provider is selected
+      onProviderChange();
+      // Show artifact banners only when relevant
+      const banner = document.getElementById("approvalContextBanner");
+      if (banner) banner.style.display = isLikelyArtifact() ? "block" : "none";
+      const apiBanner = document.getElementById("apiKeyBanner");
+      if (apiBanner) apiBanner.style.display = isLikelyArtifact() ? "block" : "none";
+      document.getElementById("settingsModal").classList.remove("hidden");
+      refreshXStatus();
+      updateStorageUsageDisplay();
+    }
+
+    async function updateStorageUsageDisplay() {
+      const el = document.getElementById("storageUsage");
+      if (!el) return;
+      try {
+        let totalBytes = 0;
+        let draftBytes = 0;
+        let imageBytes = 0;
+        let imageCount = 0;
+        let draftCount = 0;
+        const allKeys = await storage.listKeys("bfs:");
+        for (const k of allKeys) {
+          const val = await storage.get(k);
+          if (!val) continue;
+          // localStorage stores UTF-16, so each char = ~2 bytes; data URLs are pure ASCII so size ≈ length
+          const size = (k.length + (val.length || 0)) * 2;
+          totalBytes += size;
+          if (k.startsWith("bfs:images:")) { imageBytes += size; imageCount++; }
+          else if (k.startsWith("bfs:drafts:")) { draftBytes += size; draftCount++; }
+        }
+        // Estimate the typical ~5MB localStorage cap (varies by browser)
+        const estimatedCap = 5 * 1024 * 1024;
+        const pctUsed = Math.min(100, Math.round((totalBytes / estimatedCap) * 100));
+        const barColor = pctUsed > 80 ? "#ef4444" : pctUsed > 60 ? "#f59e0b" : "#22c55e";
+        el.innerHTML = `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <strong style="color: #e2e8f0;">${formatBytes(totalBytes)} used</strong>
+            <span style="color: ${barColor};">~${pctUsed}% of typical 5MB cap</span>
+          </div>
+          <div style="background: #1e293b; height: 6px; border-radius: 3px; overflow: hidden; margin-bottom: 10px;">
+            <div style="background: ${barColor}; width: ${pctUsed}%; height: 100%;"></div>
+          </div>
+          <div style="font-size: 12px; color: #94a3b8;">
+            ${draftCount} draft(s): ${formatBytes(draftBytes)} · ${imageCount} image(s): ${formatBytes(imageBytes)}
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<span style="color: #ef4444;">Could not read storage info: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    function closeSettings() { document.getElementById("settingsModal").classList.add("hidden"); }
+    function onModalBackdrop(e) { if (e.target.id === "settingsModal") closeSettings(); }
+
+    async function saveSettings() {
+      state.settings.approverName = (document.getElementById("approverNameSetting").value || "").trim() || DEFAULT_SETTINGS.approverName;
+      state.settings.brandHashtag = (document.getElementById("brandHashtagSetting").value || "").trim() || DEFAULT_SETTINGS.brandHashtag;
+      state.settings.brandVoice = (document.getElementById("brandVoiceSetting").value || "").trim() || DEFAULT_BRAND_VOICE;
+      state.settings.model = document.getElementById("modelSetting").value || DEFAULT_SETTINGS.model;
+      const dim = parseInt(document.getElementById("imageMaxDimSetting").value, 10);
+      state.settings.imageMaxDim = (dim >= 400 && dim <= 4000) ? dim : DEFAULT_SETTINGS.imageMaxDim;
+      const q = parseFloat(document.getElementById("imageQualitySetting").value);
+      state.settings.imageQuality = (q >= 0.5 && q <= 0.95) ? q : DEFAULT_SETTINGS.imageQuality;
+      state.settings.backendUrl = (document.getElementById("backendUrlSetting").value || "").trim();
+      state.settings.gchatWebhookUrl = (document.getElementById("gchatWebhookSetting").value || "").trim();
+      state.settings.chatSpaceUrl = (document.getElementById("chatSpaceUrlSetting").value || "").trim();
+      state.settings.anthropicApiKey = (document.getElementById("anthropicApiKeySetting").value || "").trim();
+      state.settings.aiProvider = document.getElementById("aiProviderSetting").value || "claude";
+      state.settings.geminiApiKey = (document.getElementById("geminiApiKeySetting").value || "").trim();
+      state.settings.geminiModel = document.getElementById("geminiModelSetting").value || "gemini-2.5-flash";
+      await persistSettings();
+      closeSettings();
+      await refreshXStatus();
+      renderAll();
+      showToast("Settings saved.", "success");
+    }
+
+    async function resetSettings() {
+      if (!confirm("Reset all settings to defaults?")) return;
+      state.settings = { ...DEFAULT_SETTINGS };
+      await persistSettings();
+      openSettings();
+      showToast("Settings reset.", "info");
+    }
+
+    // ============================================================
+    // EXPORT / IMPORT
+    // ============================================================
+    async function exportCurrentDraft() {
+      const d = getCurrentDraft(); if (!d) return;
+      const draftWithImages = await embedImagesIntoDraft(d);
+      downloadJSON(`bfs-draft-${d.id}.json`, draftWithImages);
+      showToast("Draft exported.", "success");
+    }
+
+    async function handleExportAll() {
+      const exportedDrafts = {};
+      for (const id in state.drafts) exportedDrafts[id] = await embedImagesIntoDraft(state.drafts[id]);
+      // Strip API keys from exported settings so sharing the export doesn't leak credentials
+      const safeSettings = { ...state.settings };
+      if (safeSettings.anthropicApiKey) safeSettings.anthropicApiKey = "";
+      if (safeSettings.geminiApiKey) safeSettings.geminiApiKey = "";
+      const payload = { type: "bfs-content-generator-export", version: 3, exportedAt: new Date().toISOString(), settings: safeSettings, drafts: exportedDrafts };
+      downloadJSON(`bfs-export-${Date.now()}.json`, payload);
+      showToast("All drafts exported (API key stripped from settings).", "success");
+    }
+
+    async function embedImagesIntoDraft(draft) {
+      const out = JSON.parse(JSON.stringify(draft));
+      out._embeddedImages = {};
+      for (const p of PLATFORMS) {
+        if (draft.images[p]) {
+          const dataUrl = await loadImageData(draft.id, p);
+          if (dataUrl) out._embeddedImages[p] = dataUrl;
+        }
+      }
+      return out;
+    }
+
+    function handleImport() { document.getElementById("importFile").click(); }
+
+    async function handleImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data.type === "bfs-content-generator-export") {
+          if (data.settings) { state.settings = { ...DEFAULT_SETTINGS, ...data.settings }; await persistSettings(); }
+          if (data.drafts) for (const id in data.drafts) await ingestImportedDraft(data.drafts[id]);
+          showToast("Bulk import complete.", "success");
+        } else if (data.id && data.outputs !== undefined) {
+          await ingestImportedDraft(data);
+          state.currentDraftId = data.id;
+          await persistMeta();
+          hydrateInputsFromDraft();
+          showToast("Draft imported.", "success");
+        } else { throw new Error("Unrecognized JSON shape"); }
+        renderAll();
+      } catch (err) { showToast("Import failed: " + err.message, "error"); }
+      finally { event.target.value = ""; }
+    }
+
+    async function ingestImportedDraft(draft) {
+      if (draft._embeddedImages) {
+        for (const [platform, dataUrl] of Object.entries(draft._embeddedImages)) {
+          if (PLATFORMS.includes(platform) && dataUrl) await saveImageData(draft.id, platform, dataUrl);
+        }
+        delete draft._embeddedImages;
+      }
+      if (!draft.images) { draft.images = {}; PLATFORMS.forEach(p => { draft.images[p] = null; }); }
+      if (!draft.length) draft.length = "standard";
+      state.drafts[draft.id] = draft;
+      await persistDraft(draft);
+    }
+
+    function downloadJSON(filename, obj) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function normalizeOutputs(raw, brandHashtag) {
+      return {
+        blogTitle: raw.blogTitle || "", blog: raw.blog || "",
+        linkedin: raw.linkedin || "", instagram: raw.instagram || "",
+        facebook: raw.facebook || "", x: raw.x || "", threads: raw.threads || "",
+        hashtags: raw.hashtags || brandHashtag
+      };
+    }
+
+    function getCurrentOutputText() {
+      const d = getCurrentDraft();
+      const o = d?.outputs;
+      if (!o) return "";
+      const tab = state.ui.currentTab;
+      if (tab === "blog") return `${o.blogTitle}\n\n${o.blog}`;
+      if (["linkedin", "instagram", "facebook"].includes(tab)) return o[tab];
+      if (tab === "short") return `X / Twitter:\n${o.x}\n\nThreads:\n${o.threads}`;
+      if (tab === "approval") return buildApprovalMessage();
+      return "";
+    }
+
+    function getAllOutputsText() {
+      const d = getCurrentDraft();
+      const o = d?.outputs;
+      if (!o) return "";
+      const imgList = PLATFORMS.filter(p => d.images[p]).map(p => `${p}: ${d.images[p].filename}`);
+      const imgBlock = imgList.length ? `\n\nAttached Images:\n${imgList.join("\n")}` : "";
+      return `Website Blog:\n${o.blogTitle}\n\n${o.blog}\n\nLinkedIn:\n${o.linkedin}\n\nInstagram:\n${o.instagram}\n\nFacebook:\n${o.facebook}\n\nX / Twitter:\n${o.x}\n\nThreads:\n${o.threads}\n\nHashtags:\n${o.hashtags}${imgBlock}\n\nApproval Message:\n${buildApprovalMessage()}`;
+    }
+
+    async function copyText(text) {
+      if (!text) { showToast("Nothing to copy.", "info"); return; }
+      try { await navigator.clipboard.writeText(text); showToast("Copied to clipboard.", "success"); }
+      catch {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); showToast("Copied.", "success"); }
+        catch { showToast("Copy failed.", "error"); }
+        finally { document.body.removeChild(ta); }
+      }
+    }
+
+    function copyCurrentOutput() { copyText(getCurrentOutputText()); }
+    function copyAllOutputs() { copyText(getAllOutputsText()); }
+
+    function showToast(message, type = "info") {
+      const c = document.getElementById("toastContainer");
+      const t = document.createElement("div");
+      t.className = `toast ${type}`;
+      // Errors stay longer (10s) so the user has time to read; info/success disappear quickly (3s)
+      const lifetime = type === "error" ? 10000 : 3000;
+      t.style.position = "relative";
+      t.style.paddingRight = "32px";
+      t.textContent = message;
+      const closeBtn = document.createElement("button");
+      closeBtn.textContent = "×";
+      closeBtn.style.cssText = "position:absolute;top:6px;right:8px;background:transparent;border:0;color:#94a3b8;font-size:18px;cursor:pointer;padding:0;width:20px;height:20px;line-height:1;";
+      closeBtn.onclick = () => removeToast(t);
+      t.appendChild(closeBtn);
+      c.appendChild(t);
+      const timer = setTimeout(() => removeToast(t), lifetime);
+      function removeToast(el) {
+        clearTimeout(timer);
+        el.style.transition = "opacity 0.3s, transform 0.3s";
+        el.style.opacity = "0"; el.style.transform = "translateX(20px)";
+        setTimeout(() => el.remove(), 300);
+      }
+    }
+
+    function escapeHtml(text) { return String(text == null ? "" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;"); }
+    function escapeAttr(text) { return String(text).replace(/'/g, "\\'"); }
+    function formatDateTime(ts) { return new Date(ts).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+    function formatRelative(ts) {
+      const diff = Date.now() - ts; const mins = Math.floor(diff / 60000);
+      if (mins < 1) return "just now";
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      if (days < 7) return `${days}d ago`;
+      return new Date(ts).toLocaleDateString();
+    }
+
+    (async function init() {
+      await loadAllFromStorage();
+      hydrateInputsFromDraft();
+      renderAll();
+      await refreshXStatus();
+      setGenerating(false); // populate the provider hint label
+      window.addEventListener("resize", () => {
+        const el = document.getElementById("sidebar");
+        if (window.innerWidth > 900) { el.classList.remove("open"); el.classList.toggle("collapsed", !state.ui.sidebarOpen); }
+        else { el.classList.remove("collapsed"); }
+      });
+
+      // Keyboard shortcuts: Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z (or Ctrl+Y) = redo.
+      // Skip when typing in textareas/inputs so people can still use native undo there.
+      window.addEventListener("keydown", (e) => {
+        const tag = (e.target?.tagName || "").toLowerCase();
+        if (tag === "textarea" || tag === "input" || tag === "select") return;
+        const meta = e.ctrlKey || e.metaKey;
+        if (!meta) return;
+        if (e.key === "z" && !e.shiftKey) {
+          e.preventDefault(); handleUndo();
+        } else if ((e.key === "z" && e.shiftKey) || e.key === "y") {
+          e.preventDefault(); handleRedo();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
